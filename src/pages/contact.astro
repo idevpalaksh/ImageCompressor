@@ -1,0 +1,53 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Contact — Image Compressor"
+  description="Contact and feedback status for Image Compressor."
+>
+  <article class="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+    <header class="border-b border-border-subtle pb-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-fg-primary sm:text-4xl">
+        Contact
+      </h1>
+      <p class="mt-3 text-base text-fg-secondary">
+        Image Compressor is still being developed. A direct way to share feedback, report issues, or ask questions will be added before public launch.
+      </p>
+    </header>
+
+    <div class="mt-8 space-y-6 text-sm leading-relaxed text-fg-secondary sm:text-base">
+      <section
+        aria-labelledby="channel-status-heading"
+        class="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6"
+      >
+        <h2 id="channel-status-heading" class="text-lg font-semibold text-fg-primary">
+          Contact channel coming soon.
+        </h2>
+        <p class="mt-2">
+          A public contact channel has not been published yet, and this static website does not include a backend contact form.
+        </p>
+      </section>
+
+      <section aria-labelledby="helpful-links-heading">
+        <h2 id="helpful-links-heading" class="text-lg font-semibold text-fg-primary">
+          Helpful pages
+        </h2>
+        <ul class="mt-2 list-disc space-y-1.5 pl-5">
+          <li>
+            Learn about the project purpose and development status on the
+            <a href="/about" class="font-medium text-accent underline underline-offset-4 hover:text-accent-hover">
+              About page
+            </a>.
+          </li>
+          <li>
+            Review verified browser and storage behavior in the
+            <a href="/privacy" class="font-medium text-accent underline underline-offset-4 hover:text-accent-hover">
+              Privacy Policy
+            </a>.
+          </li>
+        </ul>
+      </section>
+    </div>
+  </article>
+</BaseLayout>

@@ -1,0 +1,65 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Privacy Policy — Image Compressor"
+  description="Verified current privacy behavior and planned local-processing architecture for Image Compressor."
+>
+  <article class="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+    <header class="border-b border-border-subtle pb-6">
+      <h1 class="text-3xl font-semibold tracking-tight text-fg-primary sm:text-4xl">
+        Privacy Policy
+      </h1>
+      <p class="mt-3 text-base text-fg-secondary">
+        A plain, accurate description of how this website currently behaves and how planned image compression is designed to work.
+      </p>
+    </header>
+
+    <div class="mt-8 space-y-8 text-sm leading-relaxed text-fg-secondary sm:text-base">
+      <section aria-labelledby="current-behavior-heading">
+        <h2 id="current-behavior-heading" class="text-lg font-semibold text-fg-primary">
+          Current website behavior
+        </h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
+          <li>
+            <strong class="font-medium text-fg-primary">Static site only:</strong> There is no user account system, database, or backend image-processing server.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">No analytics or third-party trackers:</strong> No analytics scripts, advertising networks, or external font services are loaded.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">No cookies:</strong> This application does not set or read HTTP cookies.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Local appearance preference:</strong> Your browser's <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">localStorage</code> is used only to store the <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">theme</code> key (<code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">light</code>, <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">dark</code>, or <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">system</code>).
+          </li>
+        </ul>
+      </section>
+
+      <section
+        aria-labelledby="planned-processing-heading"
+        class="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6"
+      >
+        <h2 id="planned-processing-heading" class="text-lg font-semibold text-fg-primary">
+          Planned image processing (not yet active)
+        </h2>
+        <p class="mt-2">
+          Image upload and compression are not yet available on this site. When implemented in upcoming development phases, image decoding, compression, preview generation, and ZIP packaging are planned to run locally inside your browser using browser Canvas APIs and Web Workers without uploading images to a processing server.
+        </p>
+        <p class="mt-3">
+          Before any compression feature is launched publicly, network requests will be audited and this policy will be updated to reflect the exact verified behavior.
+        </p>
+      </section>
+
+      <section aria-labelledby="hosting-heading">
+        <h2 id="hosting-heading" class="text-lg font-semibold text-fg-primary">
+          Hosting and infrastructure
+        </h2>
+        <p class="mt-2">
+          When hosted on a static web hosting provider, standard server access logs (such as IP address, requested URL, and browser user agent) may be processed by the hosting infrastructure for security and delivery.
+        </p>
+      </section>
+    </div>
+  </article>
+</BaseLayout>
