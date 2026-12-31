@@ -14,6 +14,13 @@ const {
   description = "Browser-based image compression built around your file-size limit.",
   jsonLd,
 } = Astro.props;
+
+const canonicalUrl = Astro.site
+  ? new URL(Astro.url.pathname, Astro.site).toString()
+  : undefined;
+const ogImageUrl = Astro.site
+  ? new URL("/og-image.png", Astro.site).toString()
+  : undefined;
 ---
 
 <!doctype html>
@@ -22,13 +29,17 @@ const {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    {canonicalUrl ? <link rel="canonical" href={canonicalUrl} /> : null}
     <meta property="og:site_name" content="ImageCompressor" />
     <meta property="og:type" content="website" />
+    {canonicalUrl ? <meta property="og:url" content={canonicalUrl} /> : null}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta name="twitter:card" content="summary" />
+    {ogImageUrl ? <meta property="og:image" content={ogImageUrl} /> : null}
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    {ogImageUrl ? <meta name="twitter:image" content={ogImageUrl} /> : null}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {
       jsonLd ? (
