@@ -4,7 +4,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <BaseLayout
   title="About — Image Compressor"
-  description="Learn about the purpose, intended workflow, and current development status of Image Compressor."
+  description="Learn how ImageCompressor optimizes JPEG, PNG, and WebP images locally in your browser."
 >
   <article class="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
     <header class="border-b border-border-subtle pb-6">
@@ -12,7 +12,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         About Image Compressor
       </h1>
       <p class="mt-3 text-base text-fg-secondary">
-        A browser-based image utility built around a simple goal: helping you meet file-size limits without unnecessary complexity.
+        A browser-based image utility built around a simple goal: helping you optimize, resize, convert, and crop images locally without uploading your files.
       </p>
     </header>
 
@@ -22,41 +22,52 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           Purpose
         </h2>
         <p class="mt-2">
-          Many websites, portals, and forms enforce strict KB or MB upload limits. Image Compressor is designed for students, creators, developers, and anyone who needs predictable file-size reduction for JPEG, PNG, and WebP images.
+          Many websites, portals, and forms enforce strict KB or MB upload limits or specific image dimensions. ImageCompressor is built for students, creators, developers, and anyone who needs predictable, browser-local image optimization for JPEG, PNG, and WebP files.
         </p>
       </section>
 
-      <section aria-labelledby="workflow-heading">
-        <h2 id="workflow-heading" class="text-lg font-semibold text-fg-primary">
-          Intended workflow
+      <section aria-labelledby="capabilities-heading">
+        <h2 id="capabilities-heading" class="text-lg font-semibold text-fg-primary">
+          What you can do
         </h2>
-        <ol class="mt-3 list-decimal space-y-2 pl-5">
-          <li>Select or drag JPEG, PNG, or WebP images into the workspace.</li>
-          <li>Choose quality-based compression or aim for a target file size.</li>
-          <li>Optionally resize dimensions while keeping the original aspect ratio.</li>
-          <li>Inspect actual measured output sizes and before/after previews.</li>
-          <li>Download individual images or a batch ZIP archive.</li>
-        </ol>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
+          <li>
+            <strong class="font-medium text-fg-primary">Compress:</strong> Adjust quality manually or target an exact KB/MB file-size limit.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Resize:</strong> Scale by exact pixel dimensions, percentage, max-dimension fit, or built-in presets with aspect-ratio locking and optional upscaling control.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Convert:</strong> Switch between JPEG, PNG, and WebP, with explicit transparency flattening when exporting transparent images to JPEG.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Crop:</strong> Frame your original image using drag handles, aspect-ratio presets, or exact pixel coordinates.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Light Table &amp; Smart Presets:</strong> Compare original and processed outputs with Split view, 3× Loupe, Contact Sheet, Filmstrip, and one-click Smart Presets.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Export:</strong> Download processed images individually or bundle a batch into a ZIP archive—all processed locally in your browser.
+          </li>
+        </ul>
       </section>
 
       <section
-        aria-labelledby="status-heading"
+        aria-labelledby="get-started-link-heading"
         class="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6"
       >
-        <h2 id="status-heading" class="text-lg font-semibold text-fg-primary">
-          Current development status
+        <h2 id="get-started-link-heading" class="text-lg font-semibold text-fg-primary">
+          New to ImageCompressor?
         </h2>
         <p class="mt-2">
-          This site is currently in active early development. Only the foundational interface is live right now:
+          Watch the product walkthrough or follow the step-by-step instructions in the{" "}
+          <a
+            href="/#getting-started"
+            class="font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
+          >
+            Getting Started guide
+          </a>.
         </p>
-        <ul class="mt-3 list-disc space-y-1.5 pl-5">
-          <li>
-            <strong class="font-medium text-fg-primary">Implemented:</strong> Static Astro layout, Light/Dark/System theme system, accessible UI primitives, and information pages.
-          </li>
-          <li>
-            <strong class="font-medium text-fg-primary">Planned (not yet active):</strong> File upload and validation, browser-based image decoding and compression, target-size search, resizing, previews, and individual or ZIP downloads.
-          </li>
-        </ul>
       </section>
     </div>
   </article>

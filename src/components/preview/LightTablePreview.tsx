@@ -1,11 +1,15 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { computeRgbHistogramFromBlob } from "../../engine/utils/histogram";
+import type { ImageDimensions } from "../../types/compression";
+import type { CropPreviewBox } from "../../types/crop";
 import { Button } from "../ui/Button";
 import { cn } from "../ui/cn";
 import type { QueuedFileItem } from "../upload/FileQueue";
@@ -25,10 +29,59 @@ export interface LightTablePreviewProps {
   onClearAll: () => void;
   onRetry?: (id: string) => void;
   isProcessing?: boolean;
+  isCropMode?: boolean;
+  onSourceDimensionsChange?: (id: string, dimensions: ImageDimensions) => void;
+  renderCropOverlay?: (
+    previewBox: CropPreviewBox,
+    sourceDimensions: ImageDimensions,
+  ) => ReactNode;
 }
 
 const LOUPE_SIZE = 156;
 const LOUPE_ZOOM = 3;
+
+function computeRenderedImageBox(
+  frameEl: HTMLElement,
+  imgEl: HTMLImageElement,
+): CropPreviewBox | null {
+  const natW = imgEl.naturalWidth;
+  const natH = imgEl.naturalHeight;
+  if (!Number.isFinite(natW) || !Number.isFinite(natH) || natW <= 0 || natH <= 0) {
+    return null;
+  }
+
+  const frameRect = frameEl.getBoundingClientRect();
+  const imgRect = imgEl.getBoundingClientRect();
+  if (imgRect.width <= 0 || imgRect.height <= 0) {
+    return null;
+  }
+
+  const natRatio = natW / natH;
+  const boxRatio = imgRect.width / imgRect.height;
+  let contentWidth = imgRect.width;
+  let contentHeight = imgRect.height;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  if (Math.abs(boxRatio - natRatio) > 0.0001) {
+    if (boxRatio > natRatio) {
+      contentHeight = imgRect.height;
+      contentWidth = contentHeight * natRatio;
+      offsetX = (imgRect.width - contentWidth) / 2;
+    } else {
+      contentWidth = imgRect.width;
+      contentHeight = contentWidth / natRatio;
+      offsetY = (imgRect.height - contentHeight) / 2;
+    }
+  }
+
+  return {
+    left: imgRect.left - frameRect.left + offsetX,
+    top: imgRect.top - frameRect.top + offsetY,
+    width: contentWidth,
+    height: contentHeight,
+  };
+}
 
 export function LightTablePreview({
   entry,
@@ -43,12 +96,25 @@ export function LightTablePreview({
   onClearAll,
   onRetry,
   isProcessing = false,
+  isCropMode = false,
+  onSourceDimensionsChange,
+  renderCropOverlay,
 }: LightTablePreviewProps) {
-  const [originalUrl, setOriginalUrl] = useState<string | null>(null);
-  const [outputUrl, setOutputUrl] = useState<string | null>(null);
+  const [originalSource, setOriginalSource] = useState<{
+    entryId: string;
+    file: File;
+    url: string;
+  } | null>(null);
+  const [outputSource, setOutputSource] = useState<{
+    entryId: string;
+    blob: Blob;
+    url: string;
+  } | null>(null);
   const [splitPct, setSplitPct] = useState(50);
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [loupePos, setLoupePos] = useState<{ x: number; y: number } | null>(null);
+  const [sourceDimensions, setSourceDimensions] = useState<ImageDimensions | null>(null);
+  const [previewBox, setPreviewBox] = useState<CropPreviewBox | null>(null);
 
   const frameRef = useRef<HTMLDivElement>(null);
   const beforeImgRef = useRef<HTMLImageElement>(null);
@@ -56,7 +122,7 @@ export function LightTablePreview({
   const loupeCanvasRef = useRef<HTMLCanvasElement>(null);
   const histCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Manage original File object URL safely.
+  // Manage original File object URL safely, bound to entry.id + entry.file.
   useEffect(() => {
     let url: string | null = null;
     try {
@@ -64,19 +130,19 @@ export function LightTablePreview({
     } catch {
       url = null;
     }
-    setOriginalUrl(url);
+    setOriginalSource(url ? { entryId: entry.id, file: entry.file, url } : null);
     return () => {
       if (url) {
         URL.revokeObjectURL(url);
       }
     };
-  }, [entry.file]);
+  }, [entry.id, entry.file]);
 
-  // Manage compressed Blob object URL safely.
+  // Manage compressed Blob object URL safely, bound to entry.id + resultBlob.
   const resultBlob = entry.result?.blob ?? null;
   useEffect(() => {
     if (!resultBlob) {
-      setOutputUrl(null);
+      setOutputSource(null);
       return;
     }
     let url: string | null = null;
@@ -85,18 +151,102 @@ export function LightTablePreview({
     } catch {
       url = null;
     }
-    setOutputUrl(url);
+    setOutputSource(url ? { entryId: entry.id, blob: resultBlob, url } : null);
     return () => {
       if (url) {
         URL.revokeObjectURL(url);
       }
     };
-  }, [resultBlob]);
+  }, [entry.id, resultBlob]);
 
-  const hasCompressedPreview = Boolean(outputUrl);
-  const showingOriginalOnly = !hasCompressedPreview || holdOriginal;
+  const originalUrl =
+    originalSource &&
+    originalSource.entryId === entry.id &&
+    originalSource.file === entry.file
+      ? originalSource.url
+      : null;
+  const outputUrl =
+    outputSource &&
+    outputSource.entryId === entry.id &&
+    outputSource.blob === resultBlob
+      ? outputSource.url
+      : null;
+
+  const hasCompressedPreview = Boolean(outputUrl) && !isCropMode;
+  const showingOriginalOnly = !hasCompressedPreview || holdOriginal || isCropMode;
   const activeHistBlob =
     hasCompressedPreview && !holdOriginal && resultBlob ? resultBlob : entry.file;
+
+  const measureCropPreview = useCallback(() => {
+    if (!originalUrl) return;
+    const imgEl = afterImgRef.current;
+    const frameEl = frameRef.current;
+    if (
+      !imgEl ||
+      imgEl.dataset.entryId !== entry.id ||
+      imgEl.naturalWidth <= 0 ||
+      imgEl.naturalHeight <= 0
+    ) {
+      return;
+    }
+
+    const nextDims: ImageDimensions = {
+      width: imgEl.naturalWidth,
+      height: imgEl.naturalHeight,
+    };
+    setSourceDimensions((prev) =>
+      prev && prev.width === nextDims.width && prev.height === nextDims.height
+        ? prev
+        : nextDims,
+    );
+    onSourceDimensionsChange?.(entry.id, nextDims);
+
+    if (frameEl) {
+      const nextBox = computeRenderedImageBox(frameEl, imgEl);
+      if (nextBox) {
+        setPreviewBox((prev) =>
+          prev &&
+          prev.left === nextBox.left &&
+          prev.top === nextBox.top &&
+          prev.width === nextBox.width &&
+          prev.height === nextBox.height
+            ? prev
+            : nextBox,
+        );
+      }
+    }
+  }, [entry.id, originalUrl, onSourceDimensionsChange]);
+
+  useEffect(() => {
+    setSourceDimensions(null);
+    setPreviewBox(null);
+  }, [entry.id, originalUrl]);
+
+  useEffect(() => {
+    if (!isCropMode) return;
+    measureCropPreview();
+
+    const frameEl = frameRef.current;
+    const imgEl = afterImgRef.current;
+    const handleWindowResize = () => {
+      measureCropPreview();
+    };
+    window.addEventListener("resize", handleWindowResize);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && (frameEl || imgEl)) {
+      observer = new ResizeObserver(() => {
+        measureCropPreview();
+      });
+      if (frameEl) observer.observe(frameEl);
+      if (imgEl) observer.observe(imgEl);
+    }
+
+    return () => {
+      window.removeEventListener("resize", handleWindowResize);
+      observer?.disconnect();
+    };
+  }, [isCropMode, originalUrl, measureCropPreview]);
 
   // Bounded-memory RGB histogram computation.
   useEffect(() => {
@@ -224,13 +374,14 @@ export function LightTablePreview({
   ]);
 
   const handleFramePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (inspectMode !== "split" || showingOriginalOnly) return;
+    if (isCropMode || inspectMode !== "split" || showingOriginalOnly) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setIsDraggingSplit(true);
     updateSplitFromClientX(event.clientX);
   };
 
   const handleFramePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (isCropMode) return;
     if (inspectMode === "loupe") {
       updateLoupePos(event.clientX, event.clientY);
       return;
@@ -241,6 +392,7 @@ export function LightTablePreview({
   };
 
   const handleFramePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (isCropMode) return;
     if (isDraggingSplit) {
       setIsDraggingSplit(false);
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -268,55 +420,63 @@ export function LightTablePreview({
     >
       {/* Top-left inspection tools */}
       <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label="Inspection mode"
-          className="inline-flex rounded-md border border-border-subtle bg-elevated p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={inspectMode === "split"}
-            onClick={() => onInspectModeChange("split")}
-            className={cn(
-              "rounded-sm px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-150 motion-reduce:transition-none",
-              inspectMode === "split"
-                ? "bg-surface text-fg-primary shadow-sm"
-                : "text-fg-secondary hover:text-fg-primary",
-            )}
-          >
-            Split
-          </button>
-          <button
-            type="button"
-            aria-pressed={inspectMode === "loupe"}
-            onClick={() => onInspectModeChange("loupe")}
-            className={cn(
-              "rounded-sm px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-150 motion-reduce:transition-none",
-              inspectMode === "loupe"
-                ? "bg-surface text-fg-primary shadow-sm"
-                : "text-fg-secondary hover:text-fg-primary",
-            )}
-          >
-            Loupe 3×
-          </button>
-        </div>
+        {isCropMode ? (
+          <span className="rounded-md border border-border-subtle bg-surface/90 px-2.5 py-1 font-mono text-[11px] font-medium tracking-wider text-fg-secondary uppercase">
+            Crop · Original
+          </span>
+        ) : (
+          <>
+            <div
+              role="group"
+              aria-label="Inspection mode"
+              className="inline-flex rounded-md border border-border-subtle bg-elevated p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={inspectMode === "split"}
+                onClick={() => onInspectModeChange("split")}
+                className={cn(
+                  "rounded-sm px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-150 motion-reduce:transition-none",
+                  inspectMode === "split"
+                    ? "bg-surface text-fg-primary shadow-sm"
+                    : "text-fg-secondary hover:text-fg-primary",
+                )}
+              >
+                Split
+              </button>
+              <button
+                type="button"
+                aria-pressed={inspectMode === "loupe"}
+                onClick={() => onInspectModeChange("loupe")}
+                className={cn(
+                  "rounded-sm px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-150 motion-reduce:transition-none",
+                  inspectMode === "loupe"
+                    ? "bg-surface text-fg-primary shadow-sm"
+                    : "text-fg-secondary hover:text-fg-primary",
+                )}
+              >
+                Loupe 3×
+              </button>
+            </div>
 
-        <button
-          type="button"
-          title="Hold to view original (Spacebar)"
-          aria-pressed={holdOriginal}
-          disabled={!hasCompressedPreview}
-          onPointerDown={() => onHoldOriginalChange(true)}
-          onPointerUp={() => onHoldOriginalChange(false)}
-          onPointerLeave={() => onHoldOriginalChange(false)}
-          onPointerCancel={() => onHoldOriginalChange(false)}
-          className={cn(
-            "h-7 rounded-md border border-border-subtle bg-surface/90 px-2.5 text-[11.5px] font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:opacity-45",
-            holdOriginal && "border-accent text-accent",
-          )}
-        >
-          Hold: Original
-        </button>
+            <button
+              type="button"
+              title="Hold to view original (Spacebar)"
+              aria-pressed={holdOriginal}
+              disabled={!hasCompressedPreview}
+              onPointerDown={() => onHoldOriginalChange(true)}
+              onPointerUp={() => onHoldOriginalChange(false)}
+              onPointerLeave={() => onHoldOriginalChange(false)}
+              onPointerCancel={() => onHoldOriginalChange(false)}
+              className={cn(
+                "h-7 rounded-md border border-border-subtle bg-surface/90 px-2.5 text-[11.5px] font-medium text-fg-secondary transition-colors hover:text-fg-primary disabled:opacity-45",
+                holdOriginal && "border-accent text-accent",
+              )}
+            >
+              Hold: Original
+            </button>
+          </>
+        )}
 
         <button
           type="button"
@@ -348,7 +508,7 @@ export function LightTablePreview({
       </div>
 
       {/* Main Photo Stage */}
-      {entry.status === "failed" ? (
+      {entry.status === "failed" && !isCropMode ? (
         <div className="max-w-md rounded-md border border-status-error/30 bg-surface p-6 text-center shadow-sm">
           <p className="text-sm font-semibold text-status-error">
             Compression failed for {entry.name}
@@ -375,15 +535,18 @@ export function LightTablePreview({
           onPointerDown={handleFramePointerDown}
           onPointerMove={handleFramePointerMove}
           onPointerUp={handleFramePointerUp}
-          onPointerLeave={() => setLoupePos(null)}
+          onPointerLeave={() => {
+            if (!isCropMode) setLoupePos(null);
+          }}
           className={cn(
             "checkerboard relative inline-flex max-h-[calc(100vh-310px)] max-w-full select-none items-center justify-center overflow-hidden border border-border-strong shadow-md",
-            inspectMode === "loupe"
-              ? "cursor-crosshair"
-              : !showingOriginalOnly && "cursor-ew-resize",
+            !isCropMode &&
+              (inspectMode === "loupe"
+                ? "cursor-crosshair"
+                : !showingOriginalOnly && "cursor-ew-resize"),
           )}
         >
-          {outputUrl && !holdOriginal ? (
+          {outputUrl && !holdOriginal && !isCropMode ? (
             <img
               ref={afterImgRef}
               src={outputUrl}
@@ -394,14 +557,17 @@ export function LightTablePreview({
           ) : originalUrl ? (
             <img
               ref={afterImgRef}
+              key={entry.id}
+              data-entry-id={entry.id}
               src={originalUrl}
               alt={`Original preview of ${entry.name}`}
               draggable={false}
+              onLoad={measureCropPreview}
               className="block max-h-[calc(100vh-310px)] max-w-[calc(100vw-32px)] object-contain sm:max-w-[calc(100vw-96px)]"
             />
           ) : null}
 
-          {originalUrl && hasCompressedPreview && !holdOriginal ? (
+          {originalUrl && hasCompressedPreview && !holdOriginal && !isCropMode ? (
             <div
               aria-hidden="true"
               style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
@@ -463,7 +629,11 @@ export function LightTablePreview({
             </span>
           ) : null}
 
-          {inspectMode === "loupe" && loupePos ? (
+          {isCropMode && renderCropOverlay && previewBox && sourceDimensions
+            ? renderCropOverlay(previewBox, sourceDimensions)
+            : null}
+
+          {!isCropMode && inspectMode === "loupe" && loupePos ? (
             <div
               aria-hidden="true"
               style={{

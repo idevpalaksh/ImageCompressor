@@ -4,11 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompressorApp } from "../../src/components/app/CompressorApp";
 import * as compressionEngine from "../../src/engine/compression/compressionEngine";
 import * as convertEngine from "../../src/engine/converting/convertEngine";
+import * as cropEngine from "../../src/engine/cropping/cropEngine";
 import * as resizeEngine from "../../src/engine/resizing/resizeEngine";
 import * as sampleRoll from "../../src/engine/utils/sampleRoll";
 import * as zipDownload from "../../src/engine/utils/zipDownload";
 import type { CompressionResponse } from "../../src/types/compression";
 import type { ConvertResponse } from "../../src/types/convert";
+import type { CropResponse } from "../../src/types/crop";
 import type { ResizeResponse } from "../../src/types/resize";
 
 const JPEG_HEADER = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
@@ -1141,5 +1143,411 @@ describe("CompressorApp (Upload, Validation & Sequential Compression)", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Web Optimized" })).toBeEnabled(),
     );
+  });
+
+  it("supports Crop mode with automatic Loupe view, letterboxed preview bounds, per-file crop state, aspect preset reset, and Cancel mode restoration", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const name = blob instanceof File ? blob.name : "blob";
+      return `blob:mock-${name}`;
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    render(<CompressorApp />);
+    const input = screen.getByLabelText("Select image files") as HTMLInputElement;
+    const jpg = makeFile(JPEG_HEADER, "wide.jpg", "image/jpeg", 2000, 1);
+    const png = makeFile(PNG_HEADER, "tall.png", "image/png", 1500, 2);
+    await user.upload(input, [jpg, png]);
+    await waitFor(() => expect(screen.getByText("2 images queued")).toBeInTheDocument());
+
+    // Enter Resize first so we can verify Cancel restores previous non-crop mode
+    await user.click(screen.getByRole("button", { name: "Resize tool" }));
+    expect(screen.getByRole("button", { name: "Contact Sheet" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // Switch to Crop tool -> automatically switches to Loupe view
+    await user.click(screen.getByRole("button", { name: "Crop tool" }));
+    expect(screen.getByRole("button", { name: "Crop tool" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Loupe" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Crop · Original")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Split" })).not.toBeInTheDocument();
+
+    // Simulate image load with letterboxed object-contain box for wide.jpg (1600x900)
+    const img1 = screen.getByAltText("Original preview of wide.jpg") as HTMLImageElement;
+    Object.defineProperty(img1, "naturalWidth", { configurable: true, value: 1600 });
+    Object.defineProperty(img1, "naturalHeight", { configurable: true, value: 900 });
+    const frame1 = img1.parentElement!;
+    vi.spyOn(frame1, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 300,
+      right: 400,
+      bottom: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(img1, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 300,
+      right: 400,
+      bottom: 300,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    fireEvent.load(img1);
+
+    await waitFor(() => expect(screen.getByLabelText("Width (px)")).toHaveValue(1600));
+    expect(screen.getByLabelText("Height (px)")).toHaveValue(900);
+    expect(screen.getByRole("region", { name: "Crop selection" })).toBeInTheDocument();
+
+    // Spacebar and Z must not trigger Hold Original or Loupe/Split while cropping
+    fireEvent.keyDown(window, { code: "Space" });
+    expect(screen.queryByText("Showing Original")).not.toBeInTheDocument();
+
+    // Change aspect preset to 1:1 on wide.jpg -> 900x900 square
+    await user.selectOptions(screen.getByLabelText("Aspect ratio"), "1:1");
+    expect(screen.getByLabelText("Width (px)")).toHaveValue(900);
+    expect(screen.getByLabelText("Height (px)")).toHaveValue(900);
+
+    // Switch to second file (tall.png 600x800) -> independent per-file crop state
+    await user.click(screen.getByText("tall.png"));
+    const img2 = screen.getByAltText("Original preview of tall.png") as HTMLImageElement;
+    Object.defineProperty(img2, "naturalWidth", { configurable: true, value: 600 });
+    Object.defineProperty(img2, "naturalHeight", { configurable: true, value: 800 });
+    const frame2 = img2.parentElement!;
+    vi.spyOn(frame2, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 300,
+      height: 400,
+      right: 300,
+      bottom: 400,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(img2, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 300,
+      height: 400,
+      right: 300,
+      bottom: 400,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    fireEvent.load(img2);
+
+    await waitFor(() => expect(screen.getByLabelText("Width (px)")).toHaveValue(600));
+    expect(screen.getByLabelText("Height (px)")).toHaveValue(800);
+    // PNG-only active file hides Quality slider when output format is original
+    expect(screen.queryByLabelText("Quality")).not.toBeInTheDocument();
+
+    // Switch back to wide.jpg -> 1:1 900x900 crop is preserved
+    await user.click(screen.getByText("wide.jpg"));
+    expect(screen.getByLabelText("Width (px)")).toHaveValue(900);
+    expect(screen.getByLabelText("Height (px)")).toHaveValue(900);
+
+    // Reset crop resets active file's crop rect (900x900 for 1:1 preset)
+    await user.click(screen.getByRole("button", { name: "Reset crop" }));
+    expect(screen.getByLabelText("Width (px)")).toHaveValue(900);
+
+    // Cancel restores previous non-crop mode (Resize)
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Resize tool" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("crops original file, preserves previous result on cancel/failure, updates on success, supports JPEG alpha flatten, Retry, and downloads", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:mock-url");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const zipSpy = vi
+      .spyOn(zipDownload, "downloadZipArchive")
+      .mockResolvedValue(undefined as never);
+
+    // 1. Produce an existing compression result on photo.png (1000 B -> 400 B)
+    vi.spyOn(compressionEngine, "compressImageFile").mockResolvedValueOnce({
+      ok: true,
+      result: {
+        blob: new Blob([new Uint8Array(400)], { type: "image/png" }),
+        outputFormat: "image/png",
+        originalBytes: 1000,
+        outputBytes: 400,
+        bytesSaved: 600,
+        bytesDelta: -600,
+        percentSaved: 60,
+        status: "compressed",
+        dimensions: { width: 1000, height: 800 },
+        warnings: [],
+      },
+    });
+
+    const dCancel = createDeferred<CropResponse>();
+    const dFail = createDeferred<CropResponse>();
+    const dSuccess = createDeferred<CropResponse>();
+    const cropSpy = vi
+      .spyOn(cropEngine, "cropImageFile")
+      .mockReturnValueOnce(dCancel.promise)
+      .mockReturnValueOnce(dFail.promise)
+      .mockReturnValueOnce(dSuccess.promise);
+
+    render(<CompressorApp />);
+    const input = screen.getByLabelText("Select image files") as HTMLInputElement;
+    const pngFile = makeFile(PNG_HEADER, "photo.png", "image/png", 1000, 1);
+    await user.upload(input, [pngFile]);
+    await waitFor(() => expect(screen.getByText("1 image queued")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Compress" }));
+    await waitFor(() => expect(screen.getAllByText("400 B").length).toBeGreaterThan(0));
+
+    // 2. Switch to Crop mode -> shows original image, Smart Presets unhighlighted
+    await user.click(screen.getByRole("button", { name: "Crop tool" }));
+    expect(screen.getByRole("button", { name: "Web Optimized" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    const img = screen.getByAltText("Original preview of photo.png") as HTMLImageElement;
+    Object.defineProperty(img, "naturalWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(img, "naturalHeight", { configurable: true, value: 800 });
+    vi.spyOn(img.parentElement!, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 500,
+      height: 400,
+      right: 500,
+      bottom: 400,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(img, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 500,
+      height: 400,
+      right: 500,
+      bottom: 400,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+    fireEvent.load(img);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Apply Crop" })).toBeEnabled());
+
+    // 3. Start crop and Stop (cancel) -> previous 400 B result must be preserved
+    await user.click(screen.getByRole("button", { name: "Apply Crop" }));
+    expect(cropSpy).toHaveBeenCalledTimes(1);
+    expect(cropSpy.mock.calls[0][0].file).toBe(pngFile);
+
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    dCancel.resolve({
+      ok: false,
+      code: "CANCELLED",
+      message: "Crop was cancelled.",
+    });
+    await waitFor(() => expect(screen.getByText("Cancelled")).toBeInTheDocument());
+    expect(screen.getAllByText("400 B").length).toBeGreaterThan(0);
+
+    // 4. Select JPEG output without alpha flatten -> failure preserves 400 B result
+    await user.selectOptions(screen.getByLabelText("Output format"), "image/jpeg");
+    await user.click(screen.getByRole("button", { name: "Apply Crop" }));
+    dFail.resolve({
+      ok: false,
+      code: "TRANSPARENCY_REQUIRES_CONFIRMATION",
+      message: "Enable transparency flattening to export PNG as JPEG.",
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByText("Enable transparency flattening to export PNG as JPEG."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getAllByText("400 B").length).toBeGreaterThan(0);
+
+    // 5. Enable JPEG alpha flatten and Retry -> updates result to 320 B
+    await user.click(
+      screen.getByRole("switch", { name: "Flatten transparency to white" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(cropSpy).toHaveBeenCalledTimes(3);
+    expect(cropSpy.mock.calls[2][0].file).toBe(pngFile);
+    expect(cropSpy.mock.calls[2][0].allowAlphaFlatten).toBe(true);
+    expect(cropSpy.mock.calls[2][0].outputFormat).toBe("image/jpeg");
+
+    dSuccess.resolve({
+      ok: true,
+      result: {
+        blob: new Blob([new Uint8Array(320)], { type: "image/jpeg" }),
+        outputFormat: "image/jpeg",
+        originalBytes: 1000,
+        outputBytes: 320,
+        bytesSaved: 680,
+        bytesDelta: -680,
+        percentSaved: 68,
+        status: "compressed",
+        originalDimensions: { width: 1000, height: 800 },
+        outputDimensions: { width: 500, height: 400 },
+        appliedCrop: { x: 0, y: 0, width: 500, height: 400 },
+        requestedQuality: 90,
+        alphaFlattened: true,
+        warnings: [],
+      },
+    });
+
+    await waitFor(() => expect(screen.getAllByText("320 B").length).toBeGreaterThan(0));
+    expect(screen.getByText("1000×800 → 500×400")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Download all (ZIP)" }));
+    expect(zipSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborts active crop on Remove and Unmount without stale updates", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:mock-url");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    const signals: AbortSignal[] = [];
+    const d1 = createDeferred<CropResponse>();
+    const d2 = createDeferred<CropResponse>();
+
+    vi.spyOn(cropEngine, "cropImageFile")
+      .mockImplementationOnce(async (req) => {
+        if (req.signal) signals.push(req.signal);
+        return d1.promise;
+      })
+      .mockImplementationOnce(async (req) => {
+        if (req.signal) signals.push(req.signal);
+        return d2.promise;
+      });
+
+    const { unmount } = render(<CompressorApp />);
+    const input = screen.getByLabelText("Select image files") as HTMLInputElement;
+    const f1 = makeFile(JPEG_HEADER, "one.jpg", "image/jpeg", 1000, 1);
+    const f2 = makeFile(JPEG_HEADER, "two.jpg", "image/jpeg", 1000, 2);
+    await user.upload(input, [f1, f2]);
+    await waitFor(() => expect(screen.getByText("2 images queued")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Crop tool" }));
+    const img1 = screen.getByAltText("Original preview of one.jpg") as HTMLImageElement;
+    Object.defineProperty(img1, "naturalWidth", { configurable: true, value: 800 });
+    Object.defineProperty(img1, "naturalHeight", { configurable: true, value: 600 });
+    vi.spyOn(img1.parentElement!, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(img1, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+    fireEvent.load(img1);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Apply Crop" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Apply Crop" }));
+    expect(signals[0]?.aborted).toBe(false);
+
+    // Removing active file aborts its crop signal
+    await user.click(screen.getByRole("button", { name: "Remove one.jpg" }));
+    expect(signals[0]?.aborted).toBe(true);
+    d1.resolve({ ok: false, code: "CANCELLED", message: "Cancelled" });
+
+    // Start crop on second file and unmount -> aborts cleanly
+    const img2 = screen.getByAltText("Original preview of two.jpg") as HTMLImageElement;
+    Object.defineProperty(img2, "naturalWidth", { configurable: true, value: 800 });
+    Object.defineProperty(img2, "naturalHeight", { configurable: true, value: 600 });
+    vi.spyOn(img2.parentElement!, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+    vi.spyOn(img2, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+    fireEvent.load(img2);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Apply Crop" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Apply Crop" }));
+    expect(signals[1]?.aborted).toBe(false);
+
+    unmount();
+    expect(signals[1]?.aborted).toBe(true);
+    d2.resolve({ ok: false, code: "CANCELLED", message: "Cancelled" });
+  });
+
+  it("prevents stale source dimensions when switching entries or removing an actively cropping entry (5000x4000 -> 1200x800 -> EXIF 800x1200)", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      const name = blob instanceof File ? blob.name : "blob";
+      return `blob:mock-${name}`;
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    const dPending = createDeferred<CropResponse>();
+    vi.spyOn(cropEngine, "cropImageFile").mockReturnValueOnce(dPending.promise);
+
+    render(<CompressorApp />);
+    const input = screen.getByLabelText("Select image files") as HTMLInputElement;
+    const large = makeFile(PNG_HEADER, "large-5000x4000.png", "image/png", 2000, 1);
+    const landscape = makeFile(JPEG_HEADER, "landscape-1200x800.jpg", "image/jpeg", 1500, 2);
+    const exif = makeFile(JPEG_HEADER, "exif-rot6-1200x800.jpg", "image/jpeg", 1500, 3);
+    await user.upload(input, [large, landscape, exif]);
+    await waitFor(() => expect(screen.getByText("3 images queued")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Crop tool" }));
+
+    const mockImgBounds = (img: HTMLImageElement, natW: number, natH: number) => {
+      Object.defineProperty(img, "naturalWidth", { configurable: true, value: natW });
+      Object.defineProperty(img, "naturalHeight", { configurable: true, value: natH });
+      vi.spyOn(img.parentElement!, "getBoundingClientRect").mockReturnValue({
+        left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}),
+      } as DOMRect);
+      vi.spyOn(img, "getBoundingClientRect").mockReturnValue({
+        left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}),
+      } as DOMRect);
+      fireEvent.load(img);
+    };
+
+    // 1. Load large-5000x4000.png and set 1:1 (4000x4000)
+    const imgLarge = screen.getByAltText("Original preview of large-5000x4000.png") as HTMLImageElement;
+    mockImgBounds(imgLarge, 5000, 4000);
+    await waitFor(() => expect(screen.getByLabelText("Width (px)")).toHaveValue(5000));
+    await user.selectOptions(screen.getByLabelText("Aspect ratio"), "1:1");
+    expect(screen.getByLabelText("Width (px)")).toHaveValue(4000);
+
+    // 2. Switch to exif-rot6-1200x800.jpg (EXIF oriented 800x1200) and back to large
+    await user.click(screen.getByText("exif-rot6-1200x800.jpg"));
+    const imgExif = screen.getByAltText("Original preview of exif-rot6-1200x800.jpg") as HTMLImageElement;
+    mockImgBounds(imgExif, 800, 1200);
+    await waitFor(() => expect(screen.getByLabelText("Width (px)")).toHaveValue(800));
+    expect(screen.getByLabelText("Height (px)")).toHaveValue(1200);
+
+    // Return to large-5000x4000.png -> restores 1:1 4000x4000 crop state
+    await user.click(screen.getByText("large-5000x4000.png"));
+    await waitFor(() => expect(screen.getByLabelText("Width (px)")).toHaveValue(4000));
+
+    // 3. Start crop on large-5000x4000.png and remove it while processing -> next entry landscape-1200x800.jpg must NOT inherit 5000 or 4000
+    await user.click(screen.getByRole("button", { name: "Apply Crop" }));
+    await user.click(screen.getByRole("button", { name: "Remove large-5000x4000.png" }));
+    dPending.resolve({ ok: false, code: "CANCELLED", message: "Cancelled" });
+
+    // Before landscape image loads, Width must not be 5000/4000; after load it must be 1200x800
+    const imgLandscape = await screen.findByAltText("Original preview of landscape-1200x800.jpg");
+    expect(screen.getByLabelText("Width (px)")).not.toHaveValue(5000);
+    expect(screen.getByLabelText("Width (px)")).not.toHaveValue(4000);
+    mockImgBounds(imgLandscape as HTMLImageElement, 1200, 800);
+    await waitFor(() => expect(screen.getByLabelText("Width (px)")).toHaveValue(1200));
+    expect(screen.getByLabelText("Height (px)")).toHaveValue(800);
   });
 });

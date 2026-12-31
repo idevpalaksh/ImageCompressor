@@ -134,11 +134,11 @@ export function UploadZone({
           <span>JPEG · PNG · WebP · 50 MB max</span>
         </div>
 
-        <h1 className="font-serif text-2xl font-normal tracking-tight text-fg-primary sm:text-[32px] sm:leading-tight">
+        <h2 className="font-serif text-2xl font-normal tracking-tight text-fg-primary sm:text-[32px] sm:leading-tight">
           {isDragging
             ? "Release to load onto light table."
             : "Drop images anywhere on the light table."}
-        </h1>
+        </h2>
         <p id={helpId} className="mx-auto mt-3 max-w-md text-sm text-fg-secondary">
           Drop JPEG, PNG, or WebP images here to shrink file sizes locally while inspecting edges and transparency pixel by pixel.
         </p>

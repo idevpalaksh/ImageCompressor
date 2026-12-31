@@ -4,7 +4,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <BaseLayout
   title="Privacy Policy — Image Compressor"
-  description="Verified current privacy behavior and planned local-processing architecture for Image Compressor."
+  description="How ImageCompressor handles your images, browser storage, typography requests, and static hosting."
 >
   <article class="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
     <header class="border-b border-border-subtle pb-6">
@@ -12,44 +12,43 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         Privacy Policy
       </h1>
       <p class="mt-3 text-base text-fg-secondary">
-        A plain, accurate description of how this website currently behaves and how planned image compression is designed to work.
+        A plain, accurate description of how ImageCompressor handles your files, browser storage, and external requests.
       </p>
     </header>
 
     <div class="mt-8 space-y-8 text-sm leading-relaxed text-fg-secondary sm:text-base">
-      <section aria-labelledby="current-behavior-heading">
-        <h2 id="current-behavior-heading" class="text-lg font-semibold text-fg-primary">
-          Current website behavior
+      <section aria-labelledby="local-processing-heading">
+        <h2 id="local-processing-heading" class="text-lg font-semibold text-fg-primary">
+          Browser-local image processing
         </h2>
         <ul class="mt-3 list-disc space-y-2 pl-5">
           <li>
-            <strong class="font-medium text-fg-primary">Static site only:</strong> There is no user account system, database, or backend image-processing server.
+            <strong class="font-medium text-fg-primary">No image uploads:</strong> File validation, decoding, Compress, Resize, Convert, Crop, Light Table inspection, and ZIP archive creation run locally in your browser using Canvas APIs and JSZip (without Web Workers).
           </li>
           <li>
-            <strong class="font-medium text-fg-primary">No analytics or third-party trackers:</strong> No analytics scripts, advertising networks, or external font services are loaded.
-          </li>
-          <li>
-            <strong class="font-medium text-fg-primary">No cookies:</strong> This application does not set or read HTTP cookies.
-          </li>
-          <li>
-            <strong class="font-medium text-fg-primary">Local appearance preference:</strong> Your browser's <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">localStorage</code> is used only to store the <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">theme</code> key (<code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">light</code>, <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">dark</code>, or <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">system</code>).
+            <strong class="font-medium text-fg-primary">No accounts or processing backend:</strong> ImageCompressor has no user accounts, database, or backend server for image processing. Closing or refreshing the tab clears queued files from memory.
           </li>
         </ul>
       </section>
 
-      <section
-        aria-labelledby="planned-processing-heading"
-        class="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6"
-      >
-        <h2 id="planned-processing-heading" class="text-lg font-semibold text-fg-primary">
-          Planned image processing (not yet active)
+      <section aria-labelledby="storage-and-requests-heading">
+        <h2 id="storage-and-requests-heading" class="text-lg font-semibold text-fg-primary">
+          Browser storage, cookies, and external requests
         </h2>
-        <p class="mt-2">
-          Image upload and compression are not yet available on this site. When implemented in upcoming development phases, image decoding, compression, preview generation, and ZIP packaging are planned to run locally inside your browser using browser Canvas APIs and Web Workers without uploading images to a processing server.
-        </p>
-        <p class="mt-3">
-          Before any compression feature is launched publicly, network requests will be audited and this policy will be updated to reflect the exact verified behavior.
-        </p>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
+          <li>
+            <strong class="font-medium text-fg-primary">Local appearance preference:</strong> Your browser's <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">localStorage</code> is used only to store the <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">theme</code> key (<code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">light</code>, <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">dark</code>, or <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">system</code>).
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">No cookies or analytics:</strong> ImageCompressor does not set HTTP cookies and does not load analytics or tracking scripts.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Typography (Google Fonts):</strong> Pages load fonts from Google Fonts (<code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">fonts.googleapis.com</code> and <code class="rounded bg-elevated px-1.5 py-0.5 text-xs text-fg-primary">fonts.gstatic.com</code>), which may cause your browser to send standard HTTP requests to Google Fonts servers.
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Advertising:</strong> Advertising is not currently active on this site, and no ad network scripts are loaded. If advertising is enabled in the future, this policy will be updated before activation.
+          </li>
+        </ul>
       </section>
 
       <section aria-labelledby="hosting-heading">

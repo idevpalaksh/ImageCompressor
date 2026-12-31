@@ -1,0 +1,260 @@
+---
+const sections = [
+  { id: "gs-upload", num: "01", label: "Upload" },
+  { id: "gs-compress", num: "02", label: "Compress" },
+  { id: "gs-resize", num: "03", label: "Resize" },
+  { id: "gs-convert", num: "04", label: "Convert" },
+  { id: "gs-crop", num: "05", label: "Crop" },
+  { id: "gs-light-table", num: "06", label: "Light Table" },
+  { id: "gs-download", num: "07", label: "Download" },
+  { id: "gs-privacy", num: "08", label: "Privacy" },
+];
+---
+
+<section
+  id="getting-started"
+  aria-labelledby="getting-started-heading"
+  class="scroll-mt-16 grid grid-cols-1 gap-8 border-b border-border-subtle py-12 lg:grid-cols-[150px_minmax(0,1fr)] lg:gap-10 lg:py-16"
+>
+  <div class="flex flex-row items-baseline gap-3 lg:flex-col lg:gap-1">
+    <span class="font-mono text-xs text-accent">02</span>
+    <span class="font-mono text-[11px] tracking-wider text-fg-muted uppercase">
+      Guide
+    </span>
+  </div>
+
+  <div class="min-w-0">
+    <header class="max-w-2xl">
+      <h2
+        id="getting-started-heading"
+        class="font-serif text-2xl font-normal tracking-tight text-fg-primary sm:text-3xl"
+      >
+        Getting Started
+      </h2>
+      <p class="mt-3 text-sm leading-relaxed text-fg-secondary sm:text-base">
+        ImageCompressor lets you optimize JPEG, PNG, and WebP images directly in your browser without uploading them to a server. Follow the steps below to load, edit, inspect, and save your files.
+      </p>
+    </header>
+
+    <div class="mt-6 overflow-hidden rounded-md border border-border-subtle bg-elevated">
+      <video
+        controls
+        preload="metadata"
+        playsinline
+        poster="/tutorial/thumbnail.png"
+        aria-label="ImageCompressor getting started video tutorial"
+        title="ImageCompressor Getting Started Tutorial"
+        class="block aspect-video w-full bg-black"
+      >
+        <source src="/tutorial/ImageCompressor-Tutorial.mp4" type="video/mp4" />
+        <track
+          kind="subtitles"
+          src="/tutorial/subtitles.vtt"
+          srclang="en"
+          label="English"
+          default
+        />
+        <p class="p-4 text-xs text-fg-secondary">
+          Your browser does not support embedded HTML5 video. You can{" "}
+          <a
+            href="/tutorial/ImageCompressor-Tutorial.mp4"
+            class="font-medium text-accent underline underline-offset-4"
+          >
+            download the tutorial video (MP4)
+          </a>{" "}
+          or{" "}
+          <a
+            href="/tutorial/subtitles.srt"
+            class="font-medium text-accent underline underline-offset-4"
+          >
+            view the English subtitles (SRT)
+          </a>.
+        </p>
+      </video>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface px-3.5 py-2 text-xs text-fg-secondary">
+        <span>
+          <span class="font-mono text-[11px] text-fg-muted">VIDEO ·</span>{" "}
+          86s product walkthrough with English subtitles
+        </span>
+        <a
+          href="#gs-upload"
+          class="font-medium text-fg-primary underline decoration-border-strong underline-offset-4 transition-colors duration-150 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          Jump to written steps ↓
+        </a>
+      </div>
+    </div>
+
+    <nav
+      aria-label="Getting started sections"
+      class="mt-5 flex flex-wrap gap-1.5 border-y border-border-subtle py-3"
+    >
+      {
+        sections.map((item) => (
+          <a
+            href={`#${item.id}`}
+            class="inline-flex min-h-9 sm:min-h-0 items-center gap-1.5 rounded-sm border border-border-subtle bg-surface px-2.5 py-1 text-xs text-fg-secondary transition-colors duration-150 hover:border-border-strong hover:bg-elevated hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span class="font-mono text-[10px] text-fg-muted">{item.num}</span>
+            <span>{item.label}</span>
+          </a>
+        ))
+      }
+    </nav>
+
+    <ol class="mt-6 divide-y divide-border-subtle border-b border-border-subtle">
+      <li id="gs-upload" class="scroll-mt-16 py-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-fg-muted pt-0.5">01</span>
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-fg-primary">
+              Upload your images
+            </h3>
+            <p class="text-sm leading-relaxed text-fg-secondary">
+              Drag and drop JPEG, PNG, or WebP files anywhere onto the Light Table, click <strong class="font-medium text-fg-primary">Select images</strong> (or <strong class="font-medium text-fg-primary">Add images</strong> once files are loaded), or click <strong class="font-medium text-fg-primary">Open sample roll (3)</strong> to practice with built-in sample images.
+            </p>
+            <p class="text-xs leading-relaxed text-fg-muted">
+              You can queue up to 50 files (up to 50 MB each). Each queued item shows its detected format, original size, and status, with <strong class="font-medium text-fg-secondary">×</strong> to remove one file or <strong class="font-medium text-fg-secondary">Clear all</strong> to empty the queue.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li id="gs-compress" class="scroll-mt-16 py-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-fg-muted pt-0.5">02</span>
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-fg-primary">
+              Compress images
+            </h3>
+            <p class="text-sm leading-relaxed text-fg-secondary">
+              Select <strong class="font-medium text-fg-primary">Compress</strong> in the top tool bar. In <strong class="font-medium text-fg-primary">Quality</strong> mode, drag the <strong class="font-medium text-fg-primary">Quality</strong> slider (1–100%) to balance clarity and file size (hidden for lossless PNG). To fit a strict upload cap, switch to <strong class="font-medium text-fg-primary">Target Size</strong> and choose a preset (<code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">50 KB</code>–<code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">500 KB</code>) or enter a <strong class="font-medium text-fg-primary">Custom</strong> KB/MB limit, then click <strong class="font-medium text-fg-primary">Compress</strong>.
+            </p>
+            <p class="text-xs leading-relaxed text-fg-muted">
+              Click any item to preview the result side by side. If a compressed file ends up larger than the original, the queue keeps <strong class="font-medium text-fg-secondary">Keep Original</strong> selected by default, or you can choose <strong class="font-medium text-fg-secondary">Use Compressed</strong>.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li id="gs-resize" class="scroll-mt-16 py-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-fg-muted pt-0.5">03</span>
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-fg-primary">
+              Resize images
+            </h3>
+            <p class="text-sm leading-relaxed text-fg-secondary">
+              Select <strong class="font-medium text-fg-primary">Resize</strong> to change pixel dimensions in four ways: <strong class="font-medium text-fg-primary">Dimensions</strong> (enter <strong class="font-medium text-fg-primary">Width (px)</strong> and/or <strong class="font-medium text-fg-primary">Height (px)</strong> with <strong class="font-medium text-fg-primary">Maintain aspect ratio</strong>), <strong class="font-medium text-fg-primary">Percentage</strong> (<strong class="font-medium text-fg-primary">Scale (%)</strong> from 1–1000%), <strong class="font-medium text-fg-primary">Fit</strong> (fit within max width and height bounds), or <strong class="font-medium text-fg-primary">Preset</strong> (<code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">HD</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">Full HD</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">Square</code>, or <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">800×600</code>).
+            </p>
+            <p class="text-xs leading-relaxed text-fg-muted">
+              By default, <strong class="font-medium text-fg-secondary">Allow upscaling</strong> is turned off so images smaller than your target are not enlarged beyond their original dimensions unless you explicitly enable it.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li id="gs-convert" class="scroll-mt-16 py-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-fg-muted pt-0.5">04</span>
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-fg-primary">
+              Convert formats
+            </h3>
+            <p class="text-sm leading-relaxed text-fg-secondary">
+              Select <strong class="font-medium text-fg-primary">Convert</strong> and pick a <strong class="font-medium text-fg-primary">Target format</strong> (<strong class="font-medium text-fg-primary">WebP</strong>, <strong class="font-medium text-fg-primary">JPEG</strong>, or <strong class="font-medium text-fg-primary">PNG (lossless)</strong>). Adjust <strong class="font-medium text-fg-primary">Quality</strong> when exporting to WebP or JPEG; PNG uses lossless encoding with no quality slider.
+            </p>
+            <p class="text-xs leading-relaxed text-fg-muted">
+              JPEG does not support transparency: when converting PNG or WebP images to JPEG, enable <strong class="font-medium text-fg-secondary">Flatten transparency to white</strong> to fill transparent areas cleanly. Note that converting to a different format (especially lossless PNG) can sometimes increase file size—use <strong class="font-medium text-fg-secondary">Keep Original</strong> or <strong class="font-medium text-fg-secondary">Use Output</strong> to choose.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li id="gs-crop" class="scroll-mt-16 py-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-fg-muted pt-0.5">05</span>
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-fg-primary">
+              Crop images
+            </h3>
+            <p class="text-sm leading-relaxed text-fg-secondary">
+              Select <strong class="font-medium text-fg-primary">Crop</strong> to switch automatically to the <strong class="font-medium text-fg-primary">Loupe</strong> stage on the original image. Drag inside the selection box to reposition it, drag any of the 8 edge or corner handles (or use arrow keys while a handle is focused) to resize it, choose an <strong class="font-medium text-fg-primary">Aspect ratio</strong> preset (<code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">Free</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">Original</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">1:1</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">4:3</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">3:2</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">16:9</code>, <code class="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-fg-primary">9:16</code>), or type exact <strong class="font-medium text-fg-primary">X</strong>, <strong class="font-medium text-fg-primary">Y</strong>, <strong class="font-medium text-fg-primary">Width</strong>, and <strong class="font-medium text-fg-primary">Height</strong> pixels.
+            </p>
+            <p class="text-xs leading-relaxed text-fg-muted">
+              Click <strong class="font-medium text-fg-secondary">Apply Crop</strong> to render the cropped output, <strong class="font-medium text-fg-secondary">Reset crop</strong> to restore the active frame&rsquo;s selection, or <strong class="font-medium text-fg-secondary">Cancel</strong> to return to your previous tool without discarding earlier outputs.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li id="gs-light-table" class="scroll-mt-16 py-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-fg-muted pt-0.5">06</span>
+          <div class="space-y-3">
+            <h3 class="text-base font-medium text-fg-primary">
+              Explore the Light Table
+            </h3>
+            <p class="text-sm leading-relaxed text-fg-secondary">
+              Use the top workspace controls to switch views and inspect fine details before exporting:
+            </p>
+            <dl class="grid grid-cols-1 gap-3 rounded-md border border-border-subtle bg-surface p-3.5 sm:grid-cols-2">
+              <div>
+                <dt class="font-mono text-xs font-medium text-fg-primary">Loupe</dt>
+                <dd class="mt-0.5 text-xs leading-relaxed text-fg-secondary">
+                  Single-frame inspection stage with <strong class="font-medium text-fg-primary">Split</strong> before/after divider, <strong class="font-medium text-fg-primary">Loupe 3×</strong> pixel magnifier, <strong class="font-medium text-fg-primary">Hold: Original</strong> (<kbd class="rounded-sm border border-border-strong bg-elevated px-1 py-0.5 font-mono text-[10px] text-fg-primary">Space</kbd>), and RGB <strong class="font-medium text-fg-primary">Histogram</strong>.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-mono text-xs font-medium text-fg-primary">Contact Sheet</dt>
+                <dd class="mt-0.5 text-xs leading-relaxed text-fg-secondary">
+                  Multi-column grid overview of all queued images showing format conversions, dimension changes, byte savings, and per-file actions.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-mono text-xs font-medium text-fg-primary">Filmstrip</dt>
+                <dd class="mt-0.5 text-xs leading-relaxed text-fg-secondary">
+                  Horizontal strip beneath the Loupe view so you can click frames or press <kbd class="rounded-sm border border-border-strong bg-elevated px-1 py-0.5 font-mono text-[10px] text-fg-primary">←</kbd> / <kbd class="rounded-sm border border-border-strong bg-elevated px-1 py-0.5 font-mono text-[10px] text-fg-primary">→</kbd> to step through your batch.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-mono text-xs font-medium text-fg-primary">Specs</dt>
+                <dd class="mt-0.5 text-xs leading-relaxed text-fg-secondary">
+                  Opens the <strong class="font-medium text-fg-primary">Specifications &amp; Shortcuts</strong> panel with engine limits and keyboard shortcuts (<kbd class="rounded-sm border border-border-strong bg-elevated px-1 py-0.5 font-mono text-[10px] text-fg-primary">G</kbd>, <kbd class="rounded-sm border border-border-strong bg-elevated px-1 py-0.5 font-mono text-[10px] text-fg-primary">Z</kbd>, <kbd class="rounded-sm border border-border-strong bg-elevated px-1 py-0.5 font-mono text-[10px] text-fg-primary">Space</kbd>).
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </li>
+
+      <li id="gs-download" class="scroll-mt-16 py-5">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-fg-muted pt-0.5">07</span>
+          <div class="space-y-2">
+            <h3 class="text-base font-medium text-fg-primary">
+              Download your results
+            </h3>
+            <p class="text-sm leading-relaxed text-fg-secondary">
+              Click <strong class="font-medium text-fg-primary">Download</strong> on any completed item to save that image individually with the updated file extension, or click <strong class="font-medium text-fg-primary">Download all (ZIP)</strong> in the queue header to bundle all completed outputs into a single ZIP archive.
+            </p>
+          </div>
+        </div>
+      </li>
+
+      <li id="gs-privacy" class="scroll-mt-16 pt-5 pb-1">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-4">
+          <span class="font-mono text-xs text-accent pt-0.5">08</span>
+          <div class="rounded-md border border-border-subtle bg-surface p-4">
+            <h3 class="text-sm font-medium text-fg-primary">
+              Local browser processing
+            </h3>
+            <p class="mt-1.5 text-xs leading-relaxed text-fg-secondary sm:text-sm">
+              Image validation, decoding, compression, resizing, conversion, cropping, and ZIP archive creation run locally inside your browser using Canvas and Web APIs. Your images are not uploaded to an ImageCompressor processing server, and closing the tab clears them from browser memory.
+            </p>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>

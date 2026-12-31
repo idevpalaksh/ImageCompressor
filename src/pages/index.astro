@@ -1,45 +1,71 @@
 ---
 import { CompressorApp } from "../components/app/CompressorApp";
+import GettingStarted from "../components/guide/GettingStarted.astro";
+import AdSlot from "../components/layout/AdSlot.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
+
+const adsEnabled = import.meta.env.PUBLIC_ENABLE_ADS === "true";
+
+const webAppJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "ImageCompressor",
+  description:
+    "Browser-based image compressor, resizer, format converter, and cropper for JPEG, PNG, and WebP images.",
+  applicationCategory: "MultimediaApplication",
+  operatingSystem: "Any",
+  browserRequirements: "Requires JavaScript and HTML5 Canvas",
+  featureList: [
+    "Quality and target-size image compression",
+    "Pixel, percentage, fit, and preset image resizing",
+    "JPEG, PNG, and WebP format conversion",
+    "Interactive image cropping with aspect-ratio presets",
+    "Side-by-side Light Table inspection and batch ZIP download",
+  ],
+};
 ---
 
 <BaseLayout
-  title="Image Compressor — Browser Light Table"
-  description="Compress JPEG, PNG, and WebP images locally in your browser with side-by-side inspection, quality control, target KB/MB limits, and ZIP export."
+  title="ImageCompressor — Free Online Image Compressor, Resizer, Converter & Cropper"
+  description="Compress, resize, convert, and crop JPEG, PNG, and WebP images locally in your browser with side-by-side inspection and ZIP export."
+  jsonLd={webAppJsonLd}
 >
   <section aria-label="Compressor workbench">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface/60 px-4 py-1.5 sm:px-5">
+      <h1 class="text-xs font-medium text-fg-secondary">
+        Compress, resize, convert, and crop JPEG, PNG, and WebP images locally in your browser.
+      </h1>
+      <a
+        href="#getting-started"
+        class="inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs text-fg-secondary transition-colors duration-150 hover:text-fg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <span>New here?</span>
+        <span class="font-medium text-accent underline underline-offset-4">
+          Start with the guide
+        </span>
+        <span aria-hidden="true">↓</span>
+      </a>
+    </div>
     <CompressorApp client:load />
   </section>
 
-  <!-- Dedicated Leaderboard Ad Slot (Zero-CLS) -->
-  <aside
-    aria-label="Reserved advertisement space"
+  <AdSlot
+    slot="leaderboard"
+    label="Leaderboard advertisement"
     class="border-b border-border-subtle bg-[var(--ad-bg)] px-4 py-5 sm:px-6"
-  >
-    <div class="mx-auto flex w-full max-w-[1160px] flex-col items-center gap-1.5">
-      <span class="font-mono text-[10px] tracking-wider text-fg-muted uppercase">
-        Advertisement
-      </span>
-      <div
-        data-ad-slot="leaderboard"
-        class="flex min-h-[100px] w-full max-w-[320px] flex-col items-center justify-center rounded-md border border-dashed border-border-subtle bg-surface/60 px-4 text-center sm:min-h-[90px] sm:max-w-[728px]"
-      >
-        <span class="text-xs font-medium text-fg-secondary">
-          Display Leaderboard Placement
-        </span>
-        <span class="mt-0.5 font-mono text-[10px] text-fg-muted">
-          728 × 90 desktop · 320 × 100 mobile · reserved height (0 CLS)
-        </span>
-      </div>
-    </div>
-  </aside>
+  />
 
-  <!-- Swiss Editorial Section: Overview + AdSense Rail + Q&A -->
+  <!-- Swiss Editorial Section: Overview + Getting Started + Q&A -->
   <div class="mx-auto w-full max-w-[1160px] px-4 py-12 sm:px-6 sm:py-16">
     <section
       id="about"
       aria-labelledby="about-heading"
-      class="grid grid-cols-1 gap-8 border-b border-border-subtle pb-12 lg:grid-cols-[150px_minmax(0,1fr)_300px] lg:gap-10 lg:pb-16"
+      class:list={[
+        "grid grid-cols-1 gap-8 border-b border-border-subtle pb-12 lg:gap-10 lg:pb-16",
+        adsEnabled
+          ? "lg:grid-cols-[150px_minmax(0,1fr)_300px]"
+          : "lg:grid-cols-[150px_minmax(0,1fr)]",
+      ]}
     >
       <div class="flex flex-row items-baseline gap-3 lg:flex-col lg:gap-1">
         <span class="font-mono text-xs text-accent">01</span>
@@ -94,29 +120,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         </div>
       </div>
 
-      <!-- Editorial Rail Medium Rectangle (300x250) -->
-      <aside
-        aria-label="Reserved sidebar advertisement"
+      <AdSlot
+        slot="sidebar-rectangle"
+        label="Sidebar advertisement"
         class="lg:sticky lg:top-16 lg:self-start"
-      >
-        <div class="flex flex-col items-center gap-1.5 rounded-md border border-border-subtle bg-[var(--ad-bg)] p-3">
-          <span class="font-mono text-[10px] tracking-wider text-fg-muted uppercase">
-            Advertisement
-          </span>
-          <div
-            data-ad-slot="sidebar-rectangle"
-            class="flex min-h-[250px] w-full max-w-[300px] flex-col items-center justify-center rounded-sm border border-dashed border-border-subtle bg-surface/60 px-4 text-center"
-          >
-            <span class="text-xs font-medium text-fg-secondary">
-              Medium Rectangle Placement
-            </span>
-            <span class="mt-0.5 font-mono text-[10px] text-fg-muted">
-              300 × 250 · editorial rail
-            </span>
-          </div>
-        </div>
-      </aside>
+      />
     </section>
+
+    <AdSlot
+      slot="section-banner"
+      label="Section advertisement"
+      class="border-b border-border-subtle py-6"
+    />
+
+    <!-- Getting Started Guide -->
+    <GettingStarted />
 
     <!-- Q&A Section -->
     <section
@@ -125,7 +143,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       class="grid grid-cols-1 gap-8 pt-12 lg:grid-cols-[150px_minmax(0,1fr)] lg:gap-10 lg:pt-16"
     >
       <div class="flex flex-row items-baseline gap-3 lg:flex-col lg:gap-1">
-        <span class="font-mono text-xs text-accent">02</span>
+        <span class="font-mono text-xs text-accent">03</span>
         <span class="font-mono text-[11px] tracking-wider text-fg-muted uppercase">
           Questions &amp; Answers
         </span>
@@ -212,5 +230,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         </div>
       </div>
     </section>
+
+    <AdSlot
+      slot="bottom-banner"
+      label="Bottom advertisement"
+      class="mt-12 border-t border-border-subtle pt-8"
+    />
   </div>
 </BaseLayout>

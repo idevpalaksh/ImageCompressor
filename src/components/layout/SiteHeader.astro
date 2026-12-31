@@ -4,8 +4,8 @@ import { ThemeToggle } from "./ThemeToggle";
 const pathname = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const navLinks = [
   { href: "/#faq", label: "Q&A" },
-  { href: "/about", label: "About" },
-  { href: "/privacy", label: "Privacy" },
+  { href: "/about/", label: "About" },
+  { href: "/privacy/", label: "Privacy" },
 ];
 ---
 
@@ -25,7 +25,8 @@ const navLinks = [
     <nav aria-label="Primary" class="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-end sm:gap-5">
       <div class="flex items-center gap-4 sm:gap-5">
         {navLinks.map((link) => {
-          const isActive = pathname === link.href;
+          const normalizedLink = link.href.replace(/\/+$/, "") || "/";
+          const isActive = pathname === normalizedLink;
           return (
             <a
               href={link.href}

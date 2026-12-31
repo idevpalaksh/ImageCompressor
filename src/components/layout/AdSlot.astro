@@ -1,0 +1,39 @@
+---
+interface Props {
+  slot: "leaderboard" | "section-banner" | "sidebar-rectangle" | "bottom-banner";
+  label?: string;
+  class?: string;
+}
+
+const {
+  slot,
+  label = "Advertisement",
+  class: className = "",
+} = Astro.props;
+
+const adsEnabled = import.meta.env.PUBLIC_ENABLE_ADS === "true";
+
+const slotClasses: Record<Props["slot"], string> = {
+  leaderboard:
+    "mx-auto min-h-[100px] w-full max-w-[320px] sm:min-h-[90px] sm:max-w-[728px]",
+  "section-banner":
+    "mx-auto min-h-[100px] w-full max-w-[320px] sm:min-h-[90px] sm:max-w-[728px]",
+  "sidebar-rectangle": "mx-auto min-h-[250px] w-full max-w-[300px]",
+  "bottom-banner":
+    "mx-auto min-h-[100px] w-full max-w-[320px] sm:min-h-[90px] sm:max-w-[728px]",
+};
+---
+
+{
+  adsEnabled ? (
+    <aside aria-label={label} class={className}>
+      <div
+        data-ad-slot={slot}
+        class:list={[
+          "flex items-center justify-center rounded-md border border-border-subtle bg-[var(--ad-bg)]",
+          slotClasses[slot],
+        ]}
+      />
+    </aside>
+  ) : null
+}

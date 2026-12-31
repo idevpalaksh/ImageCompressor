@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { compressImageFile } from "../../engine/compression/compressionEngine";
 import {
   getPresetTargetBytes,
@@ -8,6 +8,12 @@ import {
   convertImageFile,
   DEFAULT_CONVERT_QUALITY,
 } from "../../engine/converting/convertEngine";
+import {
+  createInitialCropRect,
+  isValidSourceDimensions,
+  validateCropRect,
+} from "../../engine/cropping/cropCalculator";
+import { cropImageFile } from "../../engine/cropping/cropEngine";
 import {
   BUILT_IN_PRESETS,
   getActivePresetId,
@@ -34,14 +40,17 @@ import type {
   TargetSizePreset,
   TargetSizeUnit,
 } from "../../types/compression";
+import type { CropAspectPreset, CropRect } from "../../types/crop";
 import type { SupportedImageFormat, ValidationFailure } from "../../types/image";
-import type { SmartPreset } from "../../types/presets";
+import type { SmartPreset, ToolMode } from "../../types/presets";
 import type { ResizeConfig, ResizeMode, ResizePreset } from "../../types/resize";
 import {
   CompressionSettings,
   type OutputFormatOption,
 } from "../compression/CompressionSettings";
 import { ConvertSettings } from "../convert/ConvertSettings";
+import { CropOverlay } from "../crop/CropOverlay";
+import { CropSettings } from "../crop/CropSettings";
 import { PresetBar } from "../presets/PresetBar";
 import {
   LightTablePreview,
@@ -67,14 +76,22 @@ interface QueueEntry extends QueuedFileItem {
   file: File;
 }
 
+type AppToolMode = ToolMode | "crop";
+
+interface FileCropState {
+  aspectPreset: CropAspectPreset;
+  crop: CropRect;
+}
+
 interface RunSettingsSnapshot {
-  toolMode: "compress" | "resize" | "convert";
+  toolMode: AppToolMode;
   mode: CompressionMode;
   outputFormat: OutputFormatOption;
   quality: number;
   targetBytes?: number;
   allowAlphaFlatten: boolean;
   resize?: ResizeConfig;
+  crop?: CropRect;
 }
 
 interface NoticeItem {
@@ -128,9 +145,9 @@ export function CompressorApp() {
   const [isStageDragging, setIsStageDragging] = useState(false);
   const [activeFileName, setActiveFileName] = useState<string | null>(null);
 
-  const [toolMode, setToolMode] = useState<"compress" | "resize" | "convert">(
-    "compress",
-  );
+  const [toolMode, setToolMode] = useState<AppToolMode>("compress");
+  const previousToolModeRef = useRef<ToolMode>("compress");
+  const toolModeRef = useRef<AppToolMode>("compress");
   const [mode, setMode] = useState<CompressionMode>("quality");
   const [outputFormat, setOutputFormat] = useState<OutputFormatOption>("original");
   const [quality, setQuality] = useState(80);
@@ -158,6 +175,17 @@ export function CompressorApp() {
   const [convertAllowAlphaFlatten, setConvertAllowAlphaFlatten] =
     useState(false);
 
+  const [cropOutputFormat, setCropOutputFormat] =
+    useState<OutputFormatOption>("original");
+  const [cropQuality, setCropQuality] = useState(90);
+  const [cropAllowAlphaFlatten, setCropAllowAlphaFlatten] = useState(false);
+  const [sourceDimensionsById, setSourceDimensionsById] = useState<
+    Record<string, ImageDimensions>
+  >({});
+  const [cropStatesById, setCropStatesById] = useState<
+    Record<string, FileCropState>
+  >({});
+
   const idCounterRef = useRef(0);
   const entriesRef = useRef<QueueEntry[]>([]);
   const isProcessingRef = useRef(false);
@@ -176,6 +204,10 @@ export function CompressorApp() {
       return next;
     });
   };
+
+  useEffect(() => {
+    toolModeRef.current = toolMode;
+  }, [toolMode]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -208,7 +240,10 @@ export function CompressorApp() {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isEditableElement(event.target)) return;
 
+      const inCropMode = toolModeRef.current === "crop";
+
       if (event.code === "Space") {
+        if (inCropMode) return;
         event.preventDefault();
         setHoldOriginal(true);
         return;
@@ -229,12 +264,14 @@ export function CompressorApp() {
       }
 
       if (event.key === "g" || event.key === "G") {
+        if (inCropMode) return;
         event.preventDefault();
         setViewMode((prev) => (prev === "loupe" ? "sheet" : "loupe"));
         return;
       }
 
       if (event.key === "z" || event.key === "Z") {
+        if (inCropMode) return;
         event.preventDefault();
         setInspectMode((prev) => (prev === "split" ? "loupe" : "split"));
       }
@@ -333,7 +370,112 @@ export function CompressorApp() {
     }
   };
 
+  const selectToolMode = (nextMode: AppToolMode) => {
+    if (isProcessingRef.current) return;
+    if (nextMode !== "crop") {
+      previousToolModeRef.current = nextMode;
+    } else if (entriesRef.current.length > 0) {
+      setViewMode("loupe");
+    }
+    setToolMode(nextMode);
+  };
+
+  const handleSourceDimensionsChange = useCallback(
+    (id: string, dimensions: ImageDimensions) => {
+      if (!isValidSourceDimensions(dimensions)) return;
+      setSourceDimensionsById((prev) => {
+        const existing = prev[id];
+        if (
+          existing &&
+          existing.width === dimensions.width &&
+          existing.height === dimensions.height
+        ) {
+          return prev;
+        }
+        return { ...prev, [id]: dimensions };
+      });
+      setCropStatesById((prev) => {
+        if (prev[id]) return prev;
+        return {
+          ...prev,
+          [id]: {
+            aspectPreset: "free",
+            crop: createInitialCropRect(dimensions, "free"),
+          },
+        };
+      });
+    },
+    [],
+  );
+
+  const handleCropAspectPresetChange = (nextPreset: CropAspectPreset) => {
+    if (!activeEntry) return;
+    const dims = sourceDimensionsById[activeEntry.id];
+    if (!dims || !isValidSourceDimensions(dims)) return;
+    const nextCrop = createInitialCropRect(dims, nextPreset);
+    setCropStatesById((prev) => ({
+      ...prev,
+      [activeEntry.id]: {
+        aspectPreset: nextPreset,
+        crop: nextCrop,
+      },
+    }));
+  };
+
+  const handleCropRectChange = (nextCrop: CropRect) => {
+    if (!activeEntry) return;
+    setCropStatesById((prev) => {
+      const current = prev[activeEntry.id];
+      if (!current) return prev;
+      return {
+        ...prev,
+        [activeEntry.id]: {
+          ...current,
+          crop: nextCrop,
+        },
+      };
+    });
+  };
+
+  const handleCropReset = () => {
+    if (!activeEntry || isProcessingRef.current) return;
+    const dims = sourceDimensionsById[activeEntry.id];
+    if (!dims || !isValidSourceDimensions(dims)) return;
+    setCropStatesById((prev) => {
+      const currentPreset = prev[activeEntry.id]?.aspectPreset ?? "free";
+      return {
+        ...prev,
+        [activeEntry.id]: {
+          aspectPreset: currentPreset,
+          crop: createInitialCropRect(dims, currentPreset),
+        },
+      };
+    });
+  };
+
+  const handleCropCancel = () => {
+    if (isProcessingRef.current) return;
+    setToolMode(previousToolModeRef.current);
+  };
+
   const resolveRunSettings = (): RunSettingsSnapshot | null => {
+    if (toolMode === "crop") {
+      if (!activeEntry) return null;
+      const dims = sourceDimensionsById[activeEntry.id];
+      const cropState = cropStatesById[activeEntry.id];
+      if (!dims || !cropState) return null;
+      const validation = validateCropRect(cropState.crop, dims);
+      if (!validation.ok) return null;
+      return {
+        toolMode: "crop",
+        mode: "quality",
+        outputFormat: cropOutputFormat,
+        quality: cropQuality,
+        allowAlphaFlatten: cropAllowAlphaFlatten,
+        crop: validation.crop,
+      };
+    }
+
     if (toolMode === "convert") {
       return {
         toolMode: "convert",
@@ -450,6 +592,7 @@ export function CompressorApp() {
         const controller = new AbortController();
         controllersRef.current.set(id, controller);
 
+        const preserveExistingResult = settings.toolMode === "crop";
         setActiveFileName(currentEntry.name);
         syncEntries((prev) =>
           prev.map((entry) =>
@@ -458,8 +601,9 @@ export function CompressorApp() {
                   ...entry,
                   status: "compressing",
                   errorMessage: undefined,
-                  result: undefined,
-                  selectedOutput: undefined,
+                  ...(preserveExistingResult
+                    ? {}
+                    : { result: undefined, selectedOutput: undefined }),
                 }
               : entry,
           ),
@@ -474,7 +618,42 @@ export function CompressorApp() {
         let originalDimensions: ImageDimensions | undefined;
         let noopMessage: string | undefined;
         try {
-          if (settings.toolMode === "convert") {
+          if (settings.toolMode === "crop" && settings.crop) {
+            const cropRes = await cropImageFile({
+              file: currentEntry.file,
+              detectedFormat: currentEntry.detectedFormat,
+              outputFormat: targetFormat,
+              crop: settings.crop,
+              quality: settings.quality,
+              allowAlphaFlatten: settings.allowAlphaFlatten,
+              signal: controller.signal,
+            });
+            if (cropRes.ok) {
+              originalDimensions = cropRes.result.originalDimensions;
+              response = {
+                ok: true as const,
+                result: {
+                  blob: cropRes.result.blob,
+                  outputFormat: cropRes.result.outputFormat,
+                  originalBytes: cropRes.result.originalBytes,
+                  outputBytes: cropRes.result.outputBytes,
+                  bytesSaved: cropRes.result.bytesSaved,
+                  bytesDelta: cropRes.result.bytesDelta,
+                  percentSaved: cropRes.result.percentSaved,
+                  status: cropRes.result.status,
+                  requestedQuality: cropRes.result.requestedQuality,
+                  dimensions: cropRes.result.outputDimensions,
+                  warnings: cropRes.result.warnings,
+                },
+              };
+            } else {
+              response = {
+                ok: false as const,
+                code: cropRes.code,
+                message: cropRes.message,
+              };
+            }
+          } else if (settings.toolMode === "convert") {
             const convertRes = await convertImageFile({
               file: currentEntry.file,
               detectedFormat: currentEntry.detectedFormat,
@@ -653,9 +832,14 @@ export function CompressorApp() {
       return;
     }
 
-    const eligibleIds = entriesRef.current
-      .filter((entry) => entry.status !== "compressing")
-      .map((entry) => entry.id);
+    const eligibleIds =
+      settings.toolMode === "crop"
+        ? activeEntry && activeEntry.status !== "compressing"
+          ? [activeEntry.id]
+          : []
+        : entriesRef.current
+            .filter((entry) => entry.status !== "compressing")
+            .map((entry) => entry.id);
 
     void runSequentialCompression(eligibleIds, settings);
   };
@@ -700,6 +884,18 @@ export function CompressorApp() {
     }
     const nextLength = entriesRef.current.filter((entry) => entry.id !== id).length;
     syncEntries((prev) => prev.filter((entry) => entry.id !== id));
+    setSourceDimensionsById((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setCropStatesById((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     if (nextLength === 0 && isProcessingRef.current) {
       stopRequestedRef.current = true;
       runIdRef.current += 1;
@@ -718,6 +914,8 @@ export function CompressorApp() {
     controllersRef.current.clear();
     syncEntries(() => []);
     setActiveId(null);
+    setSourceDimensionsById({});
+    setCropStatesById({});
     isProcessingRef.current = false;
     setIsProcessing(false);
     setActiveFileName(null);
@@ -833,42 +1031,46 @@ export function CompressorApp() {
     entries.length > 0 &&
     entries.every((entry) => entry.detectedFormat === convertTargetFormat);
 
-  const activePresetId = getActivePresetId({
-    toolMode,
-    compress: {
-      mode,
-      outputFormat,
-      quality,
-      targetPreset,
-      customTargetValue,
-      customTargetUnit,
-      allowAlphaFlatten,
-    },
-    resize: {
-      resizeMode,
-      widthInput,
-      heightInput,
-      maintainAspectRatio,
-      percentageInput,
-      maxWidthInput,
-      maxHeightInput,
-      preset,
-      allowUpscale,
-      outputFormat: resizeOutputFormat,
-      allowAlphaFlatten: resizeAllowAlphaFlatten,
-    },
-    convert: {
-      targetFormat: convertTargetFormat,
-      quality: convertQuality,
-      allowAlphaFlatten: convertAllowAlphaFlatten,
-    },
-  });
+  const activePresetId =
+    toolMode === "crop"
+      ? null
+      : getActivePresetId({
+          toolMode,
+          compress: {
+            mode,
+            outputFormat,
+            quality,
+            targetPreset,
+            customTargetValue,
+            customTargetUnit,
+            allowAlphaFlatten,
+          },
+          resize: {
+            resizeMode,
+            widthInput,
+            heightInput,
+            maintainAspectRatio,
+            percentageInput,
+            maxWidthInput,
+            maxHeightInput,
+            preset,
+            allowUpscale,
+            outputFormat: resizeOutputFormat,
+            allowAlphaFlatten: resizeAllowAlphaFlatten,
+          },
+          convert: {
+            targetFormat: convertTargetFormat,
+            quality: convertQuality,
+            allowAlphaFlatten: convertAllowAlphaFlatten,
+          },
+        });
 
   const handleSelectPreset = (selected: SmartPreset) => {
     if (isProcessingRef.current) {
       return;
     }
 
+    previousToolModeRef.current = selected.toolMode;
     setToolMode(selected.toolMode);
 
     if (selected.toolMode === "compress") {
@@ -931,6 +1133,14 @@ export function CompressorApp() {
       return;
     }
 
+    if (toolMode === "crop") {
+      setCropOutputFormat("original");
+      setCropQuality(90);
+      setCropAllowAlphaFlatten(false);
+      handleCropReset();
+      return;
+    }
+
     const defaults = getDefaultConvertSettings();
     setConvertTargetFormat(defaults.targetFormat);
     setConvertQuality(defaults.quality);
@@ -942,6 +1152,10 @@ export function CompressorApp() {
     entries.findIndex((entry) => entry.id === activeId),
   );
   const activeEntry = entries.length > 0 ? entries[activeIndex] ?? entries[0] : null;
+  const activeCropSourceDimensions = activeEntry
+    ? (sourceDimensionsById[activeEntry.id] ?? { width: 0, height: 0 })
+    : { width: 0, height: 0 };
+  const activeCropState = activeEntry ? cropStatesById[activeEntry.id] : undefined;
 
   return (
     <div className="flex min-h-[calc(100vh-52px)] flex-col border-b border-border-subtle bg-canvas">
@@ -958,7 +1172,7 @@ export function CompressorApp() {
               aria-label="Compress tool"
               aria-pressed={toolMode === "compress"}
               disabled={isProcessing}
-              onClick={() => setToolMode("compress")}
+              onClick={() => selectToolMode("compress")}
               className={cn(
                 "rounded-sm px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 toolMode === "compress"
@@ -973,7 +1187,7 @@ export function CompressorApp() {
               aria-label="Resize tool"
               aria-pressed={toolMode === "resize"}
               disabled={isProcessing}
-              onClick={() => setToolMode("resize")}
+              onClick={() => selectToolMode("resize")}
               className={cn(
                 "rounded-sm px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 toolMode === "resize"
@@ -988,7 +1202,7 @@ export function CompressorApp() {
               aria-label="Convert tool"
               aria-pressed={toolMode === "convert"}
               disabled={isProcessing}
-              onClick={() => setToolMode("convert")}
+              onClick={() => selectToolMode("convert")}
               className={cn(
                 "rounded-sm px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 toolMode === "convert"
@@ -997,6 +1211,21 @@ export function CompressorApp() {
               )}
             >
               Convert
+            </button>
+            <button
+              type="button"
+              aria-label="Crop tool"
+              aria-pressed={toolMode === "crop"}
+              disabled={isProcessing}
+              onClick={() => selectToolMode("crop")}
+              className={cn(
+                "rounded-sm px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                toolMode === "crop"
+                  ? "bg-surface text-fg-primary shadow-sm"
+                  : "text-fg-secondary hover:text-fg-primary",
+              )}
+            >
+              Crop
             </button>
           </div>
 
@@ -1148,6 +1377,22 @@ export function CompressorApp() {
             onClearAll={handleClearAll}
             onRetry={handleRetry}
             isProcessing={isProcessing}
+            isCropMode={toolMode === "crop"}
+            onSourceDimensionsChange={handleSourceDimensionsChange}
+            renderCropOverlay={
+              toolMode === "crop" && activeCropState
+                ? (previewBox, sourceDimensions) => (
+                    <CropOverlay
+                      crop={activeCropState.crop}
+                      sourceDimensions={sourceDimensions}
+                      previewBox={previewBox}
+                      aspectPreset={activeCropState.aspectPreset}
+                      disabled={isProcessing}
+                      onChange={handleCropRectChange}
+                    />
+                  )
+                : undefined
+            }
           />
         ) : null}
 
@@ -1182,7 +1427,9 @@ export function CompressorApp() {
                   ? "Resizing"
                   : toolMode === "convert"
                     ? "Converting"
-                    : "Compressing"}{" "}
+                    : toolMode === "crop"
+                      ? "Cropping"
+                      : "Compressing"}{" "}
                 <strong className="font-medium">{activeFileName}</strong>…
               </span>
             </div>
@@ -1280,7 +1527,7 @@ export function CompressorApp() {
           onStart={handleStartCompression}
           onStop={handleStopCompression}
         />
-      ) : (
+      ) : toolMode === "convert" ? (
         <ConvertSettings
           targetFormat={convertTargetFormat}
           onTargetFormatChange={setConvertTargetFormat}
@@ -1293,6 +1540,37 @@ export function CompressorApp() {
           allSameFormat={allSameConvertFormat}
           hasFiles={entries.length > 0}
           isProcessing={isProcessing}
+          onStart={handleStartCompression}
+          onStop={handleStopCompression}
+        />
+      ) : (
+        <CropSettings
+          crop={activeCropState?.crop ?? { x: 0, y: 0, width: 0, height: 0 }}
+          sourceDimensions={activeCropSourceDimensions}
+          aspectPreset={activeCropState?.aspectPreset ?? "free"}
+          onAspectPresetChange={handleCropAspectPresetChange}
+          onCropChange={handleCropRectChange}
+          outputFormat={cropOutputFormat}
+          onOutputFormatChange={setCropOutputFormat}
+          quality={cropQuality}
+          onQualityChange={setCropQuality}
+          allowAlphaFlatten={cropAllowAlphaFlatten}
+          onAllowAlphaFlattenChange={setCropAllowAlphaFlatten}
+          hasAlphaCapableFiles={
+            activeEntry
+              ? activeEntry.detectedFormat === "image/png" ||
+                activeEntry.detectedFormat === "image/webp"
+              : hasAlphaCapableFiles
+          }
+          hasOnlyPngFiles={
+            activeEntry
+              ? activeEntry.detectedFormat === "image/png"
+              : hasOnlyPngFiles
+          }
+          hasFiles={entries.length > 0}
+          isProcessing={isProcessing}
+          onReset={handleCropReset}
+          onCancel={handleCropCancel}
           onStart={handleStartCompression}
           onStop={handleStopCompression}
         />

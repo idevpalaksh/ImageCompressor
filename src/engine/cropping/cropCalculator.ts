@@ -238,12 +238,35 @@ export function resizeCropRectFromHandle(
   let width = right - left;
   let height = bottom - top;
 
+  const resolveLockedMin = (maxW: number, maxH: number) => {
+    let lMinW = Math.min(maxW, minW);
+    let lMinH = Math.max(1, Math.round(lMinW / aspectRatio));
+    if (lMinH < minH) {
+      lMinH = Math.min(maxH, minH);
+      lMinW = Math.max(1, Math.round(lMinH * aspectRatio));
+    }
+    if (lMinW > maxW) {
+      lMinW = maxW;
+      lMinH = Math.max(1, Math.round(lMinW / aspectRatio));
+    }
+    if (lMinH > maxH) {
+      lMinH = maxH;
+      lMinW = Math.max(1, Math.round(lMinH * aspectRatio));
+    }
+    return {
+      lMinW: Math.max(1, Math.min(maxW, lMinW)),
+      lMinH: Math.max(1, Math.min(maxH, lMinH)),
+    };
+  };
+
   if (handle === "n" || handle === "s") {
+    const maxAvailH = handle === "n" ? bottom : source.height - top;
+    const { lMinH } = resolveLockedMin(source.width, maxAvailH);
+    height = Math.max(lMinH, Math.min(maxAvailH, height));
     width = Math.round(height * aspectRatio);
-    const maxW = source.width;
-    if (width > maxW) {
-      width = maxW;
-      height = Math.round(width / aspectRatio);
+    if (width > source.width) {
+      width = source.width;
+      height = Math.max(1, Math.round(width / aspectRatio));
     }
     const centerX = (left + right) / 2;
     left = Math.max(0, Math.min(source.width - width, Math.round(centerX - width / 2)));
@@ -252,15 +275,17 @@ export function resizeCropRectFromHandle(
     } else {
       bottom = Math.min(source.height, top + height);
     }
-    return clampCropRect({ x: left, y: top, width, height }, source, 1);
+    return clampCropRect({ x: left, y: top, width, height }, source, Math.min(minSize, width, height));
   }
 
   if (handle === "w" || handle === "e") {
+    const maxAvailW = handle === "w" ? right : source.width - left;
+    const { lMinW } = resolveLockedMin(maxAvailW, source.height);
+    width = Math.max(lMinW, Math.min(maxAvailW, width));
     height = Math.round(width / aspectRatio);
-    const maxH = source.height;
-    if (height > maxH) {
-      height = maxH;
-      width = Math.round(height * aspectRatio);
+    if (height > source.height) {
+      height = source.height;
+      width = Math.max(1, Math.round(height * aspectRatio));
     }
     const centerY = (top + bottom) / 2;
     top = Math.max(0, Math.min(source.height - height, Math.round(centerY - height / 2)));
@@ -269,7 +294,7 @@ export function resizeCropRectFromHandle(
     } else {
       right = Math.min(source.width, left + width);
     }
-    return clampCropRect({ x: left, y: top, width, height }, source, 1);
+    return clampCropRect({ x: left, y: top, width, height }, source, Math.min(minSize, width, height));
   }
 
   // Corner handles: anchor opposite corner and fit within available space
@@ -277,16 +302,17 @@ export function resizeCropRectFromHandle(
   const anchorY = movesTop ? bottom : top;
   const maxAvailW = movesLeft ? anchorX : source.width - anchorX;
   const maxAvailH = movesTop ? anchorY : source.height - anchorY;
+  const { lMinW, lMinH } = resolveLockedMin(maxAvailW, maxAvailH);
 
   if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-    width = Math.min(maxAvailW, Math.max(minW, width));
+    width = Math.min(maxAvailW, Math.max(lMinW, width));
     height = Math.round(width / aspectRatio);
     if (height > maxAvailH) {
       height = maxAvailH;
       width = Math.round(height * aspectRatio);
     }
   } else {
-    height = Math.min(maxAvailH, Math.max(minH, height));
+    height = Math.min(maxAvailH, Math.max(lMinH, height));
     width = Math.round(height * aspectRatio);
     if (width > maxAvailW) {
       width = maxAvailW;
@@ -300,7 +326,7 @@ export function resizeCropRectFromHandle(
   const finalX = movesLeft ? anchorX - width : anchorX;
   const finalY = movesTop ? anchorY - height : anchorY;
 
-  return clampCropRect({ x: finalX, y: finalY, width, height }, source, 1);
+  return clampCropRect({ x: finalX, y: finalY, width, height }, source, Math.min(minSize, width, height));
 }
 
 /**

@@ -35,7 +35,6 @@ describe("CropOverlay", () => {
     renderOverlay();
 
     const box = screen.getByTestId("crop-selection-box");
-    // previewBox is 800x400 for 1600x800 source (0.5x scale) with offset (40, 20)
     expect(box).toHaveStyle({
       left: "140px",
       top: "70px",
@@ -71,7 +70,6 @@ describe("CropOverlay", () => {
     fireEvent.pointerDown(box, { pointerId: 1, clientX: 200, clientY: 150 });
     expect(setCapture).toHaveBeenCalledWith(1);
 
-    // Move +50 CSS px right, -25 CSS px up => +100 natural px right, -50 natural px up
     fireEvent.pointerMove(box, { pointerId: 1, clientX: 250, clientY: 125 });
     expect(props.onChange).toHaveBeenLastCalledWith({
       x: 300,
@@ -80,7 +78,6 @@ describe("CropOverlay", () => {
       height: 400,
     });
 
-    // Move far right => clamped to max x = 1600 - 800 = 800
     fireEvent.pointerMove(box, { pointerId: 1, clientX: 1200, clientY: 125 });
     expect(props.onChange).toHaveBeenLastCalledWith({
       x: 800,
@@ -93,7 +90,7 @@ describe("CropOverlay", () => {
     expect(releaseCapture).toHaveBeenCalledWith(1);
   });
 
-  it("resizes from handles with locked aspect ratio and supports keyboard nudging", () => {
+  it("resizes from handles with locked aspect ratio and supports keyboard nudging on all 8 handles", () => {
     const { props } = renderOverlay({
       crop: { x: 200, y: 100, width: 400, height: 400 },
       aspectPreset: "1:1",
@@ -123,5 +120,89 @@ describe("CropOverlay", () => {
       width: 400,
       height: 400,
     });
+  });
+
+  it("supports keyboard resizing on all 8 handles", () => {
+    const onChange = vi.fn();
+    renderOverlay({
+      crop: { x: 200, y: 100, width: 400, height: 300 },
+      aspectPreset: "free",
+      onChange,
+    });
+
+    const handleCases: Array<[string, string, { x: number; y: number; width: number; height: number }]> = [
+      ["Resize crop top-left", "ArrowLeft", { x: 190, y: 100, width: 410, height: 300 }],
+      ["Resize crop top", "ArrowUp", { x: 200, y: 90, width: 400, height: 310 }],
+      ["Resize crop top-right", "ArrowRight", { x: 200, y: 100, width: 410, height: 300 }],
+      ["Resize crop right", "ArrowRight", { x: 200, y: 100, width: 410, height: 300 }],
+      ["Resize crop bottom-right", "ArrowDown", { x: 200, y: 100, width: 400, height: 310 }],
+      ["Resize crop bottom", "ArrowDown", { x: 200, y: 100, width: 400, height: 310 }],
+      ["Resize crop bottom-left", "ArrowLeft", { x: 190, y: 100, width: 410, height: 300 }],
+      ["Resize crop left", "ArrowLeft", { x: 190, y: 100, width: 410, height: 300 }],
+    ];
+
+    for (const [label, key, expected] of handleCases) {
+      onChange.mockClear();
+      const handle = screen.getByRole("button", { name: label });
+      fireEvent.keyDown(handle, { key, shiftKey: true });
+      expect(onChange).toHaveBeenCalledWith(expected);
+    }
+  });
+
+  it("clears drag state on pointercancel and lostpointercapture without affecting a different active pointer", () => {
+    const onChange = vi.fn();
+    renderOverlay({ onChange });
+
+    const box = screen.getByTestId("crop-selection-box");
+    box.setPointerCapture = vi.fn();
+    box.hasPointerCapture = vi.fn().mockReturnValue(true);
+    const releaseCapture = vi.fn();
+    box.releasePointerCapture = releaseCapture;
+
+    // Start drag with pointer 10
+    fireEvent.pointerDown(box, { pointerId: 10, clientX: 200, clientY: 150 });
+    // Mismatched pointerId lostpointercapture should NOT cancel pointer 10
+    fireEvent.lostPointerCapture(box, { pointerId: 99 });
+    fireEvent.pointerMove(box, { pointerId: 10, clientX: 210, clientY: 150 });
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // Matching lostpointercapture clears drag
+    fireEvent.lostPointerCapture(box, { pointerId: 10 });
+    onChange.mockClear();
+    fireEvent.pointerMove(box, { pointerId: 10, clientX: 230, clientY: 150 });
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Pointer cancel on handle also clears drag
+    const eHandle = screen.getByRole("button", { name: "Resize crop right" });
+    eHandle.setPointerCapture = vi.fn();
+    eHandle.hasPointerCapture = vi.fn().mockReturnValue(true);
+    eHandle.releasePointerCapture = releaseCapture;
+
+    fireEvent.pointerDown(eHandle, { pointerId: 11, clientX: 300, clientY: 150 });
+    fireEvent.pointerCancel(eHandle, { pointerId: 11 });
+    onChange.mockClear();
+    fireEvent.pointerMove(eHandle, { pointerId: 11, clientX: 320, clientY: 150 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("handles unmount during active drag and blocks interactions when disabled", () => {
+    const onChange = vi.fn();
+    const { unmount, rerender } = renderOverlay({ onChange });
+
+    const box = screen.getByTestId("crop-selection-box");
+    box.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(box, { pointerId: 5, clientX: 200, clientY: 150 });
+    expect(() => unmount()).not.toThrow();
+
+    // Re-render disabled and confirm pointer/keyboard events are ignored
+    const onChangeDisabled = vi.fn();
+    renderOverlay({ disabled: true, onChange: onChangeDisabled });
+    const disabledBoxes = screen.getAllByTestId("crop-selection-box");
+    const disabledBox = disabledBoxes[disabledBoxes.length - 1];
+    fireEvent.pointerDown(disabledBox, { pointerId: 6, clientX: 200, clientY: 150 });
+    fireEvent.pointerMove(disabledBox, { pointerId: 6, clientX: 250, clientY: 150 });
+    fireEvent.keyDown(disabledBox, { key: "ArrowRight" });
+    expect(onChangeDisabled).not.toHaveBeenCalled();
+    void rerender;
   });
 });

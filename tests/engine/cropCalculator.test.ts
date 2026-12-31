@@ -103,6 +103,40 @@ describe("cropCalculator", () => {
     expect(lockedResized.y).toBeGreaterThanOrEqual(0);
   });
 
+  it("enforces minimum crop size across all 8 handles when aspect ratio is locked", () => {
+    const handles = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
+    for (const handle of handles) {
+      const start = { x: 300, y: 200, width: 200, height: 200 };
+      const shrunk = resizeCropRectFromHandle(
+        start,
+        handle,
+        handle.includes("w") ? 500 : -500,
+        handle.includes("n") ? 500 : -500,
+        source,
+        1,
+        16,
+      );
+      expect(shrunk.width).toBeGreaterThanOrEqual(16);
+      expect(shrunk.height).toBeGreaterThanOrEqual(16);
+      expect(shrunk.width).toBe(shrunk.height);
+      expect(validateCropRect(shrunk, source).ok).toBe(true);
+    }
+
+    // Source smaller than minSize remains valid without exceeding source bounds
+    const tinySource = { width: 10, height: 10 };
+    const tinyResized = resizeCropRectFromHandle(
+      { x: 0, y: 0, width: 10, height: 10 },
+      "se",
+      -20,
+      -20,
+      tinySource,
+      1,
+      16,
+    );
+    expect(tinyResized).toEqual({ x: 0, y: 0, width: 10, height: 10 });
+    expect(validateCropRect(tinyResized, tinySource).ok).toBe(true);
+  });
+
   it("maps natural pixels to object-fit: contain preview boxes and back", () => {
     const previewBox = { left: 40, top: 20, width: 800, height: 450 };
     const previewRect = naturalToPreviewRect(

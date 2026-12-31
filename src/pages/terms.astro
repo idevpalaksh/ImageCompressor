@@ -18,16 +18,25 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     <div class="mt-8 space-y-8 text-sm leading-relaxed text-fg-secondary sm:text-base">
       <section
-        aria-labelledby="pending-details-heading"
+        aria-labelledby="service-details-heading"
         class="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6"
       >
-        <h2 id="pending-details-heading" class="text-base font-semibold text-fg-primary">
-          Details pending confirmation
+        <h2 id="service-details-heading" class="text-base font-semibold text-fg-primary">
+          Service details
         </h2>
         <ul class="mt-2 list-disc space-y-1 pl-5">
-          <li><strong class="font-medium text-fg-primary">Operator identity:</strong> Pending confirmation</li>
-          <li><strong class="font-medium text-fg-primary">Governing jurisdiction:</strong> Pending confirmation</li>
-          <li><strong class="font-medium text-fg-primary">Effective date:</strong> Pending confirmation</li>
+          <li>
+            <strong class="font-medium text-fg-primary">Service / Operator:</strong> ImageCompressor (project/service name; not a registered company or separate legal entity)
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Governing jurisdiction:</strong> India
+          </li>
+          <li>
+            <strong class="font-medium text-fg-primary">Effective date:</strong>{" "}
+            <span class="rounded bg-elevated px-1.5 py-0.5 font-mono text-xs text-fg-primary">
+              [Set on actual launch date]
+            </span>
+          </li>
         </ul>
       </section>
 

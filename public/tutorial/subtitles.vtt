@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:08.588
+Welcome to Image Compressor, a fast browser-based light table for optimizing JPEG, PNG, and WebP images without uploading your files.
+
+00:00:09.038 --> 00:00:16.656
+To get started, drag and drop your photos onto the workspace, select files from your device, or load the built-in sample roll.
+
+00:00:17.106 --> 00:00:25.469
+Your images appear in the Contact Sheet queue, showing detected format, file size, and status. Click any frame to open the Loupe view.
+
+00:00:25.919 --> 00:00:33.807
+In Compress mode, adjust the quality slider for the balance you want, or switch to Target Size to aim for an exact kilobyte or megabyte limit.
+
+00:00:34.257 --> 00:00:43.130
+Need smaller dimensions? Switch to Resize mode to scale by pixels, percentage, or presets while locking aspect ratio and preventing upscaling.
+
+00:00:43.580 --> 00:00:54.287
+In Convert mode, transform images between JPEG, PNG, and WebP. When converting transparent files to JPEG, you can explicitly flatten transparency to white.
+
+00:00:54.737 --> 00:01:02.365
+Switch to Crop mode to frame your shot directly on the original image using aspect presets, drag handles, or exact pixel coordinates.
+
+00:01:02.815 --> 00:01:10.958
+Before downloading, compare results side by side with the split divider, inspect fine detail with the three-times loupe, or hold Original.
+
+00:01:11.408 --> 00:01:17.616
+Save individual optimized files with one click, or bundle every completed image into a single ZIP archive.
+
+00:01:18.066 --> 00:01:26.289
+Best of all, validation, encoding, and ZIP packaging run locally in your browser. Your images never leave your device.

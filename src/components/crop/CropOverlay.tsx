@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -99,6 +100,19 @@ export function CropOverlay({
 }: CropOverlayProps) {
   const dragRef = useRef<ActiveDrag | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    if (disabled && dragRef.current !== null) {
+      dragRef.current = null;
+      setIsDragging(false);
+    }
+  }, [disabled]);
+
+  useEffect(() => {
+    return () => {
+      dragRef.current = null;
+    };
+  }, []);
 
   if (
     !isValidSourceDimensions(sourceDimensions) ||
@@ -251,6 +265,7 @@ export function CropOverlay({
         onPointerMove={handlePointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
         onKeyDown={handleBoxKeyDown}
         style={{
           left: `${box.left}px`,
@@ -309,6 +324,7 @@ export function CropOverlay({
             onPointerMove={handlePointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
             onKeyDown={(e) => handleCornerKeyDown(e, spec.handle)}
             style={{ touchAction: "none" }}
             className={cn(

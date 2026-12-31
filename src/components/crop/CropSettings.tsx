@@ -1,9 +1,10 @@
-import { useId } from "react";
+import { useEffect, useId, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   clampCropRect,
   DEFAULT_MIN_CROP_SIZE,
   isValidSourceDimensions,
   resolveAspectRatio,
+  validateCropRect,
 } from "../../engine/cropping/cropCalculator";
 import type { ImageDimensions } from "../../types/compression";
 import type { CropAspectPreset, CropRect } from "../../types/crop";
@@ -27,9 +28,13 @@ export interface CropSettingsProps {
   onAllowAlphaFlattenChange: (allow: boolean) => void;
   hasAlphaCapableFiles: boolean;
   hasOnlyPngFiles?: boolean;
+  hasFiles?: boolean;
+  isProcessing?: boolean;
   disabled?: boolean;
   onReset: () => void;
   onCancel: () => void;
+  onStart?: () => void;
+  onStop?: () => void;
 }
 
 const ASPECT_OPTIONS: SelectOption[] = [
@@ -49,12 +54,23 @@ const OUTPUT_FORMAT_OPTIONS: SelectOption[] = [
   { value: "image/webp", label: "WebP" },
 ];
 
-function parseInteger(raw: string): number | null {
+function parseStrictInteger(raw: string): number | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!/^-?\d+$/.test(trimmed)) return null;
   const num = Number(trimmed);
-  if (!Number.isInteger(num)) return null;
+  if (!Number.isSafeInteger(num)) return null;
   return num;
+}
+
+type CropDrafts = Record<keyof CropRect, string>;
+
+function toDrafts(crop: CropRect): CropDrafts {
+  return {
+    x: String(crop.x),
+    y: String(crop.y),
+    width: String(crop.width),
+    height: String(crop.height),
+  };
 }
 
 export function CropSettings({
@@ -71,14 +87,25 @@ export function CropSettings({
   onAllowAlphaFlattenChange,
   hasAlphaCapableFiles,
   hasOnlyPngFiles = false,
+  hasFiles = true,
+  isProcessing = false,
   disabled = false,
   onReset,
   onCancel,
+  onStart,
+  onStop,
 }: CropSettingsProps) {
   const qualityId = useId();
   const qualityDescriptionId = useId();
+  const [drafts, setDrafts] = useState<CropDrafts>(() => toDrafts(crop));
+
+  useEffect(() => {
+    setDrafts(toDrafts(crop));
+  }, [crop.x, crop.y, crop.width, crop.height]);
 
   const validSource = isValidSourceDimensions(sourceDimensions);
+  const validCrop = validSource && validateCropRect(crop, sourceDimensions).ok;
+  const controlsDisabled = disabled || isProcessing;
   const aspectRatio = validSource
     ? resolveAspectRatio(aspectPreset, sourceDimensions)
     : null;
@@ -90,55 +117,120 @@ export function CropSettings({
   const showTransparencyToggle =
     outputFormat === "image/jpeg" && hasAlphaCapableFiles;
 
-  const handleFieldChange = (
-    field: keyof CropRect,
-    rawValue: string,
-  ) => {
-    if (!validSource) return;
-    const parsed = parseInteger(rawValue);
-    if (parsed === null) return;
+  const commitField = (field: keyof CropRect) => {
+    if (!validSource) {
+      setDrafts(toDrafts(crop));
+      return;
+    }
+
+    const parsed = parseStrictInteger(drafts[field]);
+    if (parsed === null) {
+      setDrafts((prev) => ({ ...prev, [field]: String(crop[field]) }));
+      return;
+    }
 
     if (field === "x" || field === "y") {
-      onCropChange(
-        clampCropRect(
-          { ...crop, [field]: parsed },
-          sourceDimensions,
-          DEFAULT_MIN_CROP_SIZE,
-        ),
-      );
-      return;
-    }
-
-    if (field === "width") {
-      if (parsed <= 0) return;
-      const nextWidth = Math.min(sourceDimensions.width, parsed);
-      const nextHeight =
-        aspectRatio !== null && aspectRatio > 0
-          ? Math.max(1, Math.round(nextWidth / aspectRatio))
-          : crop.height;
-      onCropChange(
-        clampCropRect(
-          { ...crop, width: nextWidth, height: nextHeight },
-          sourceDimensions,
-          DEFAULT_MIN_CROP_SIZE,
-        ),
-      );
-      return;
-    }
-
-    if (parsed <= 0) return;
-    const nextHeight = Math.min(sourceDimensions.height, parsed);
-    const nextWidth =
-      aspectRatio !== null && aspectRatio > 0
-        ? Math.max(1, Math.round(nextHeight * aspectRatio))
-        : crop.width;
-    onCropChange(
-      clampCropRect(
-        { ...crop, width: nextWidth, height: nextHeight },
+      if (parsed < 0) {
+        setDrafts((prev) => ({ ...prev, [field]: String(crop[field]) }));
+        return;
+      }
+      const next = clampCropRect(
+        { ...crop, [field]: parsed },
         sourceDimensions,
         DEFAULT_MIN_CROP_SIZE,
-      ),
+      );
+      setDrafts(toDrafts(next));
+      onCropChange(next);
+      return;
+    }
+
+    if (parsed <= 0) {
+      setDrafts((prev) => ({ ...prev, [field]: String(crop[field]) }));
+      return;
+    }
+
+    const minW = Math.min(sourceDimensions.width, DEFAULT_MIN_CROP_SIZE);
+    const minH = Math.min(sourceDimensions.height, DEFAULT_MIN_CROP_SIZE);
+
+    if (field === "width") {
+      if (aspectRatio !== null && aspectRatio > 0) {
+        const maxWidthForAspect = Math.floor(sourceDimensions.height * aspectRatio);
+        const effectiveMaxW = Math.min(sourceDimensions.width, maxWidthForAspect);
+        const effectiveMinW = Math.min(
+          effectiveMaxW,
+          Math.max(minW, Math.round(minH * aspectRatio)),
+        );
+        const nextWidth = Math.max(effectiveMinW, Math.min(effectiveMaxW, parsed));
+        const nextHeight = Math.max(
+          1,
+          Math.min(sourceDimensions.height, Math.round(nextWidth / aspectRatio)),
+        );
+        const nextX = Math.max(0, Math.min(sourceDimensions.width - nextWidth, crop.x));
+        const nextY = Math.max(0, Math.min(sourceDimensions.height - nextHeight, crop.y));
+        const next: CropRect = {
+          x: nextX,
+          y: nextY,
+          width: nextWidth,
+          height: nextHeight,
+        };
+        setDrafts(toDrafts(next));
+        onCropChange(next);
+        return;
+      }
+
+      const next = clampCropRect(
+        { ...crop, width: parsed },
+        sourceDimensions,
+        DEFAULT_MIN_CROP_SIZE,
+      );
+      setDrafts(toDrafts(next));
+      onCropChange(next);
+      return;
+    }
+
+    // field === "height"
+    if (aspectRatio !== null && aspectRatio > 0) {
+      const maxHeightForAspect = Math.floor(sourceDimensions.width / aspectRatio);
+      const effectiveMaxH = Math.min(sourceDimensions.height, maxHeightForAspect);
+      const effectiveMinH = Math.min(
+        effectiveMaxH,
+        Math.max(minH, Math.round(minW / aspectRatio)),
+      );
+      const nextHeight = Math.max(effectiveMinH, Math.min(effectiveMaxH, parsed));
+      const nextWidth = Math.max(
+        1,
+        Math.min(sourceDimensions.width, Math.round(nextHeight * aspectRatio)),
+      );
+      const nextX = Math.max(0, Math.min(sourceDimensions.width - nextWidth, crop.x));
+      const nextY = Math.max(0, Math.min(sourceDimensions.height - nextHeight, crop.y));
+      const next: CropRect = {
+        x: nextX,
+        y: nextY,
+        width: nextWidth,
+        height: nextHeight,
+      };
+      setDrafts(toDrafts(next));
+      onCropChange(next);
+      return;
+    }
+
+    const next = clampCropRect(
+      { ...crop, height: parsed },
+      sourceDimensions,
+      DEFAULT_MIN_CROP_SIZE,
     );
+    setDrafts(toDrafts(next));
+    onCropChange(next);
+  };
+
+  const handleFieldKeyDown = (
+    event: ReactKeyboardEvent<HTMLInputElement>,
+    field: keyof CropRect,
+  ) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commitField(field);
+    }
   };
 
   return (
@@ -151,7 +243,7 @@ export function CropSettings({
           <Select
             label="Aspect ratio"
             value={aspectPreset}
-            disabled={disabled || !validSource}
+            disabled={controlsDisabled || !validSource}
             options={ASPECT_OPTIONS}
             onChange={(e) =>
               onAspectPresetChange(e.target.value as CropAspectPreset)
@@ -166,9 +258,13 @@ export function CropSettings({
               type="number"
               min={0}
               max={validSource ? Math.max(0, sourceDimensions.width - 1) : 0}
-              value={String(crop.x)}
-              disabled={disabled || !validSource}
-              onChange={(e) => handleFieldChange("x", e.target.value)}
+              value={drafts.x}
+              disabled={controlsDisabled || !validSource}
+              onChange={(e) =>
+                setDrafts((prev) => ({ ...prev, x: e.target.value }))
+              }
+              onBlur={() => commitField("x")}
+              onKeyDown={(e) => handleFieldKeyDown(e, "x")}
             />
           </div>
           <div className="w-20">
@@ -177,9 +273,13 @@ export function CropSettings({
               type="number"
               min={0}
               max={validSource ? Math.max(0, sourceDimensions.height - 1) : 0}
-              value={String(crop.y)}
-              disabled={disabled || !validSource}
-              onChange={(e) => handleFieldChange("y", e.target.value)}
+              value={drafts.y}
+              disabled={controlsDisabled || !validSource}
+              onChange={(e) =>
+                setDrafts((prev) => ({ ...prev, y: e.target.value }))
+              }
+              onBlur={() => commitField("y")}
+              onKeyDown={(e) => handleFieldKeyDown(e, "y")}
             />
           </div>
           <div className="w-24">
@@ -188,9 +288,13 @@ export function CropSettings({
               type="number"
               min={1}
               max={validSource ? sourceDimensions.width : 1}
-              value={String(crop.width)}
-              disabled={disabled || !validSource}
-              onChange={(e) => handleFieldChange("width", e.target.value)}
+              value={drafts.width}
+              disabled={controlsDisabled || !validSource}
+              onChange={(e) =>
+                setDrafts((prev) => ({ ...prev, width: e.target.value }))
+              }
+              onBlur={() => commitField("width")}
+              onKeyDown={(e) => handleFieldKeyDown(e, "width")}
             />
           </div>
           <div className="w-24">
@@ -199,9 +303,13 @@ export function CropSettings({
               type="number"
               min={1}
               max={validSource ? sourceDimensions.height : 1}
-              value={String(crop.height)}
-              disabled={disabled || !validSource}
-              onChange={(e) => handleFieldChange("height", e.target.value)}
+              value={drafts.height}
+              disabled={controlsDisabled || !validSource}
+              onChange={(e) =>
+                setDrafts((prev) => ({ ...prev, height: e.target.value }))
+              }
+              onBlur={() => commitField("height")}
+              onKeyDown={(e) => handleFieldKeyDown(e, "height")}
             />
           </div>
         </div>
@@ -210,7 +318,7 @@ export function CropSettings({
           <Select
             label="Output format"
             value={outputFormat}
-            disabled={disabled}
+            disabled={controlsDisabled}
             options={OUTPUT_FORMAT_OPTIONS}
             onChange={(e) =>
               onOutputFormatChange(e.target.value as OutputFormatOption)
@@ -240,7 +348,7 @@ export function CropSettings({
                 max={100}
                 step={1}
                 value={quality}
-                disabled={disabled}
+                disabled={controlsDisabled}
                 aria-describedby={qualityDescriptionId}
                 onChange={(e) => onQualityChange(Number(e.target.value))}
                 className="range-slider"
@@ -263,7 +371,7 @@ export function CropSettings({
               label="Flatten transparency to white"
               description="Transparent areas in PNG or WebP images will be filled with white before saving as JPEG."
               checked={allowAlphaFlatten}
-              disabled={disabled}
+              disabled={controlsDisabled}
               onChange={onAllowAlphaFlattenChange}
             />
           </div>
@@ -273,7 +381,7 @@ export function CropSettings({
           <Button
             variant="secondary"
             size="sm"
-            disabled={disabled || !validSource}
+            disabled={controlsDisabled || !validSource}
             onClick={onReset}
           >
             Reset crop
@@ -281,11 +389,29 @@ export function CropSettings({
           <Button
             variant="ghost"
             size="sm"
-            disabled={disabled}
+            disabled={controlsDisabled}
             onClick={onCancel}
           >
             Cancel
           </Button>
+          {isProcessing ? (
+            <Button
+              variant="danger"
+              size="md"
+              onClick={onStop}
+            >
+              Stop
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="md"
+              disabled={controlsDisabled || !hasFiles || !validCrop || !onStart}
+              onClick={onStart}
+            >
+              Apply Crop
+            </Button>
+          )}
         </div>
       </div>
     </section>
